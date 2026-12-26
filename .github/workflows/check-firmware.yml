@@ -16,7 +16,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install the Arduino tools
         run: |
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin sudo -E sh
+          mkdir -p "$HOME/arduino-bin"
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$HOME/arduino-bin" sh
+          echo "$HOME/arduino-bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/arduino-bin:$PATH"
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@2.0.17
           arduino-cli lib install GxEPD2

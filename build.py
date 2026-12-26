@@ -8,6 +8,7 @@ import html
 import json
 import shutil
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -58,13 +59,17 @@ def save(data, folder, kind):
 
 
 def safe_render(browser, name, now):
-    try:
-        return render(browser, name, now)
-    except Exception as e:  # one broken page must not stop the rest
-        problems.append(f"{name}: {e}")
-        img = Image.new("1", (792 if config(name)["size"] == "wide" else 396, 272), 1)
-        ImageDraw.Draw(img).text((20, 120), f"The '{name}' page has a problem", fill=0, font_size=20)
-        return img
+    for attempt in range(4):
+        try:
+            return render(browser, name, now)
+        except Exception as e:  # the browser sometimes misses a picture, so try again
+            error = e
+            time.sleep(attempt)
+    # One broken page must not stop the rest.
+    problems.append(f"{name}: {error}")
+    img = Image.new("1", (792 if config(name)["size"] == "wide" else 396, 272), 1)
+    ImageDraw.Draw(img).text((20, 120), f"The '{name}' page has a problem", fill=0, font_size=20)
+    return img
 
 
 def main():
