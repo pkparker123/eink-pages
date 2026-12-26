@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; font-family: Bangers; }
+</style>
+<svg id="art" width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="rays"><path id="rayShape"/></clipPath>
+    <clipPath id="burstClip"><path class="burst"/></clipPath>
+    <clipPath id="numClip"><text class="num">{{DAY}}</text></clipPath>
+  </defs>
+
+  <!-- background: comic rays filled with dots that grow towards the edge -->
+  <g id="bgDots" clip-path="url(#rays)"></g>
+  <path id="rayLines" fill="none" stroke="#000" stroke-width="2"/>
+
+  <!-- explosion, with a solid drop shadow and dotted shading low on the right -->
+  <path class="burst" transform="translate(8 8)" fill="#000" stroke="#000" stroke-width="5"/>
+  <path class="burst" fill="#fff" stroke="#000" stroke-width="5" stroke-linejoin="miter"/>
+  <g id="burstDots" clip-path="url(#burstClip)"></g>
+
+  <!-- day number: shadow, white halo, outline, dotted fill -->
+  <g id="numShadow"></g>
+  <text class="num" fill="#fff" stroke="#000" stroke-width="9" stroke-linejoin="round" paint-order="stroke">{{DAY}}</text>
+  <g id="numDots" clip-path="url(#numClip)"></g>
+
+  <g id="weekday" transform="translate(10 10) rotate(-3 0 40)"></g>
+  <g id="month" transform="translate(386 262) rotate(-3)"></g>
+</svg>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const CX = 198, CY = 139;
+const add = (p, tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text) e.textContent = text;
+  p.appendChild(e); return e;
+};
+// Halftone: a 45-degree grid of dots, radius chosen by shade(x, y) from 0 to 1.
+function halftone(g, pitch, shade) {
+  let d = "";
+  for (let r = 0, y = 0; y <= 272 + pitch; y += pitch / 2, r++)
+    for (let x = (r % 2) * pitch / 2; x <= 396 + pitch; x += pitch) {
+      const s = Math.max(0, Math.min(1, shade(x, y))), q = s * pitch * 0.62;
+      if (q > 0.7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+    }
+  add(g, "path", { d });
+}
+function rays() {
+  const n = 14; let d = "", l = "";
+  for (let i = 0; i < n; i++) {
+    const p = k => { const a = (k + .25) * Math.PI / n; return `${CX + 400 * Math.cos(a)} ${CY + 400 * Math.sin(a)}`; };
+    d += `M${CX} ${CY}L${p(2 * i)}L${p(2 * i + 1)}Z`;
+    l += `M${CX} ${CY}L${p(2 * i)}M${CX} ${CY}L${p(2 * i + 1)}`;
+  }
+  $("rayShape").setAttribute("d", d); $("rayLines").setAttribute("d", l);
+}
+function burst() {
+  const n = 15, jag = [1, .9, 1.04, .92, 1.02, .88, 1, .94, 1.05, .9, 1, .93, 1.03, .9, .97]; let d = "";
+  for (let i = 0; i < n * 2; i++) {
+    const a = i * Math.PI / n - Math.PI / 2, k = i % 2 ? .76 : jag[i / 2];
+    d += `${i ? "L" : "M"}${(CX + 172 * k * Math.cos(a)).toFixed(1)} ${(CY + 122 * k * Math.sin(a)).toFixed(1)}`;
+  }
+  document.querySelectorAll(".burst").forEach(e => e.setAttribute("d", d + "Z"));
+}
+function label(g, text, size, max, right, dark) {
+  const t = add(g, "text", { "font-size": size, "letter-spacing": 1.5 }, text);
+  let w = t.getComputedTextLength();
+  if (w > max) { size *= max / w; t.setAttribute("font-size", size); w = t.getComputedTextLength(); }
+  t.remove();
+  const W = w + 20, H = size * .72 + 18, x = right ? -W - 5 : 0, y = right ? -H - 5 : 0;
+  const box = (o, a) => add(g, "path", { d: `M${x + o + 5} ${y + o}h${W - 5}l-5 ${H}h${5 - W}z`, ...a });
+  box(5, { fill: "#000", stroke: "#fff", "stroke-width": 2 });
+  box(0, { fill: dark ? "#000" : "#fff", stroke: dark ? "#fff" : "#000", "stroke-width": 3 });
+  add(g, "text", { x: x + 10, y: y + H - 9, "font-size": size, "letter-spacing": 1.5, fill: dark ? "#fff" : "#000" }, text);
+}
+document.fonts.load("40px Bangers").then(() => {
+  rays(); burst();
+  halftone($("bgDots"), 8, (x, y) => (Math.hypot((x - CX) / 1.35, y - CY) - 55) / 125);
+  halftone($("burstDots"), 6, (x, y) => ((x - CX) * .5 + (y - CY) - 20) / 170);
+  document.querySelectorAll(".num").forEach(e => {
+    for (const [k, v] of Object.entries({ x: CX, y: CY + 58, "font-size": 164, "text-anchor": "middle", "letter-spacing": 9 })) e.setAttribute(k, v);
+  });
+  for (let i = 9; i > 0; i--)
+    add($("numShadow"), "text", { x: CX + i, y: CY + 58 + i, "font-size": 164, "text-anchor": "middle", "letter-spacing": 9, stroke: "#000", "stroke-width": 9, "stroke-linejoin": "round" }, "{{DAY}}");
+  halftone($("numDots"), 6, (x, y) => Math.min(.56, (y - 112) / 150));
+  label($("weekday"), "{{WEEKDAY}}", 46, 220, false, true);
+  label($("month"), "{{MONTH}} {{YEAR}}", 38, 225, true, false);
+  document.body.dataset.ready = "1";
+});
+</script>

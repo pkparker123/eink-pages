@@ -1,1 +1,98 @@
-# eink-pages
+# E-ink pages
+
+Pop art pages for an Elecrow CrowPanel 5.79" e-ink display.
+GitHub makes the pictures. The display downloads them over Wi-Fi.
+
+## Part 1: before the display arrives
+
+The project lives in this repository. On GitHub, open **Settings > Pages** and set
+**Source** to **GitHub Actions**. Then open **Actions**, choose **Make and publish the
+pages** and run it. Your screens appear at `https://YOURNAME.github.io/eink-pages/`.
+
+Everything here is public, so don't add personal details to a page.
+
+### Get Arduino ready
+
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software).
+2. In its settings, paste this into **Additional boards manager URLs**:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. In **Boards Manager**, find **esp32 by Espressif Systems**, pick version **2.0.17** and install it.
+4. In **Library Manager**, install **GxEPD2** and accept the extra libraries it asks for.
+
+## Part 2: when it arrives
+
+### Test the display
+
+1. Open `firmware/first_test/first_test.ino` in the Arduino IDE.
+2. Plug the display into your computer with its USB cable.
+3. Set these in the **Tools** menu:
+
+   | Setting | Value |
+   | --- | --- |
+   | Board | ESP32S3 Dev Module |
+   | Port | the one that appears when you plug in the display |
+   | Flash Size | 8MB (64Mb) |
+   | Partition Scheme | Huge APP (3MB No OTA/1MB SPIFFS) |
+   | PSRAM | OPI PSRAM |
+   | Upload Speed | 115200 |
+
+4. Click **Upload** (the arrow).
+5. Check that the border reaches all four edges, LEFT is on the left, RIGHT is on the right, and "Extra memory" says OK. Try every control: its name should appear.
+
+### Put your pages on it
+
+1. In `firmware/eink_display`, copy `secrets.example.h` and name the copy `secrets.h`.
+2. Fill in your Wi-Fi name, Wi-Fi password and GitHub Pages address. `secrets.h` stays on your computer: GitHub is told to ignore it.
+3. Open `eink_display.ino`, check the Tools settings are the same, and click **Upload**.
+4. After about half a minute you should see the date and the clock.
+
+### Controls
+
+| Control | What it does |
+| --- | --- |
+| Turn the dial | Previous or next screen |
+| Press the dial | Start or stop changing screens every 10 minutes |
+| Menu | Check for new pages now |
+| Exit | Back to the first screen |
+
+With only one screen, the dial has nothing to turn to. The tides screen is the second.
+
+## Turning on the tides
+
+1. [Sign up with the Admiralty](https://developer.admiralty.co.uk/docs/startup), subscribe to **UK Tidal API - Discovery** and read its terms.
+2. Find the station ID for Exmouth Dock in the station list.
+3. Put your key and the station ID in `secrets.h`, and upload `eink_display.ino` again.
+
+The display asks for the tides each time it shows them and doesn't save them.
+They are a guide only: check official times before going in or near the water.
+
+## If something goes wrong
+
+| You see | Try this |
+| --- | --- |
+| No port in Arduino | Another USB cable or socket. Some computers need a USB driver: see Elecrow's page for the board. |
+| Upload won't start | Hold **BOOT**, press and release **RESET**, let go of **BOOT**, then upload. |
+| Blank screen | Unplug it, wait ten seconds, plug it in, and upload `first_test` again. |
+| Text mirrored or halves swapped | Send Claude a photo. |
+| "Extra memory is off" | Set PSRAM to OPI PSRAM and upload again. |
+| "Can't join the Wi-Fi" | Check the name and password. The network must be 2.4 GHz. |
+| "Can't find your pages" | Open your Pages address on your phone. If that works, check `PAGES_URL` ends in a slash. |
+| "No page for today" | Run **Make and publish the pages** in GitHub Actions. |
+| Tide times unavailable | Check the key and station ID. Arduino's Serial Monitor at 115200 shows the Admiralty's answer code. |
+
+If the power goes off, the last picture stays on the screen, so the clock will be wrong until it's back on.
+
+## Adding and changing pages
+
+- Each page is a folder in `pages/`. `page.json` holds its title, its size and whether it's switched on.
+- `screens.json` says what sits beside what, in order. Switched-on pages you leave out are added at the end, beside the date.
+- Commit the change to the `main` branch. Once the Action finishes, press **Menu** on the display. A change can take up to ten minutes to come through.
+- To preview on your computer: `pip install -r requirements.txt`, then `playwright install chromium`, then `python preview.py date`.
+
+GitHub remakes the pages every six hours and prepares 35 days ahead. It stops doing this after about 60 days without any changes to the repository. If you get an email about it, press **Enable workflow** in the Actions tab.
+
+The music page is a design only, and is switched off until ListenBrainz has been tried.
+
+## Lettering
+
+Bangers is used under the SIL Open Font License. A copy is in each page folder.

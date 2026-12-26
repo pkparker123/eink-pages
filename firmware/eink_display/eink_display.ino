@@ -1,0 +1,344 @@
+// E-ink pages for the Elecrow CrowPanel 5.79" (ESP32-S3, 792 x 272).
+//
+//   Turn the dial    previous or next screen
+//   Press the dial   start or stop changing screens automatically
+//   Menu             check for new pages now
+//   Exit             back to the first screen
+#include <Arduino.h>
+#include <SPI.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <GxEPD2_BW.h>
+#include <Fonts/FreeSansBold18pt7b.h>
+#include <Fonts/FreeSans12pt7b.h>
+#if !__has_include("secrets.h")
+#error "Copy secrets.example.h to secrets.h and fill it in first"
+#endif
+#include "secrets.h"
+#include "certs.h"
+#include "core.h"
+
+// ---- settings you might want to change -----------------------------------
+const bool AUTO_CHANGE_AT_START = false;  // change screens without being asked?
+const uint32_t CHANGE_EVERY_MIN = 10;     // how often, when it's on
+const uint32_t REST_AFTER_DIAL_MIN = 60;  // leave it alone after someone uses the dial
+const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
+const int CLEAN_EVERY = 8;                // full flash after this many quick changes
+
+// ---- wiring on the board -------------------------------------------------
+const int PIN_POWER = 7, PIN_SCK = 12, PIN_MOSI = 11, PIN_CS = 45, PIN_DC = 46, PIN_RST = 47, PIN_BUSY = 48;
+const int PIN_MENU = 2, PIN_EXIT = 1, PIN_UP = 6, PIN_DOWN = 4, PIN_PRESS = 5;
+GxEPD2_BW<GxEPD2_579_GDEY0579T93, GxEPD2_579_GDEY0579T93::HEIGHT>
+    display(GxEPD2_579_GDEY0579T93(PIN_CS, PIN_DC, PIN_RST, PIN_BUSY));
+
+const uint32_t MINUTE = 60000;
+const int MAX_SCREENS = 12;
+struct Slot { char id[13]; uint8_t* data; };
+Slot slots[MAX_SCREENS * 2];
+Entry screens[MAX_SCREENS];
+int screenCount = 0, current = 0, quickChanges = 0;
+uint8_t *frame, *shown, *faces;
+bool facesReady = false, everDrawn = false, tidesMissing = false, autoChange = AUTO_CHANGE_AT_START;
+char facesId[13] = "", today[11] = "";
+String list;
+uint32_t lastCheck = 0, checkAfter = 0, lastChange = 0, changeAfter = CHANGE_EVERY_MIN * MINUTE, lastTides = 0;
+
+// ---- buttons: noted at once, even while the screen is busy ----------------
+volatile int turns = 0;
+volatile bool menuHit = false, exitHit = false, pressHit = false;
+volatile uint32_t lastHit = 0;
+bool IRAM_ATTR realHit() {
+  uint32_t t = millis();
+  if (t - lastHit < 180) return false;
+  lastHit = t;
+  return true;
+}
+void IRAM_ATTR onUp() { if (realHit()) turns = turns - 1; }
+void IRAM_ATTR onDown() { if (realHit()) turns = turns + 1; }
+void IRAM_ATTR onMenu() { if (realHit()) menuHit = true; }
+void IRAM_ATTR onExit() { if (realHit()) exitHit = true; }
+void IRAM_ATTR onPress() { if (realHit()) pressHit = true; }
+
+// ---- screen ---------------------------------------------------------------
+void message(const char* big, const char* small) {
+  Serial.printf("%s %s\n", big, small);
+  display.setFullWindow();
+  display.fillScreen(GxEPD_WHITE);
+  display.setTextColor(GxEPD_BLACK);
+  display.setFont(&FreeSansBold18pt7b);
+  display.setCursor(30, 120);
+  display.print(big);
+  display.setFont(&FreeSans12pt7b);
+  display.setCursor(30, 165);
+  display.print(small);
+  display.display(false);
+  display.powerOff();
+  everDrawn = false;
+}
+
+bool addTides(uint8_t* picture) {
+  // Asked for afresh each time and never saved, as the Admiralty's terms require.
+  WiFiClientSecure net;
+  net.setCACert(ROOT_CERTS);
+  HTTPClient http;
+  http.setTimeout(15000);
+  String url = String("https://admiraltyapi.azure-api.net/uktidalapi/api/V1/Stations/") +
+               EXMOUTH_STATION_ID + "/TidalEvents?duration=1";
+  if (!http.begin(net, url)) return false;
+  http.addHeader("Ocp-Apim-Subscription-Key", ADMIRALTY_KEY);
+  int code = http.GET(), n = 0;
+  if (code == 200) {
+    Tide t[MAX_TIDES];
+    n = readTides(http.getString().c_str(), time(nullptr), t);
+    drawTides(picture, t, n);
+  }
+  http.end();
+  Serial.printf("Tides: answer %d, %d tides today\n", code, n);
+  return n >= 2;
+}
+
+uint8_t* findSlot(const char* id) {
+  for (Slot& s : slots) if (s.data && !strcmp(s.id, id)) return s.data;
+  return nullptr;
+}
+
+void draw(bool clean) {
+  if (!screenCount) return;
+  Entry& s = screens[current];
+  memcpy(frame, findSlot(s.id), SCREEN_BYTES);
+  if (!strcmp(s.live, "clock") && facesReady) drawClock(frame, faces, clockFace(time(nullptr)));
+  tidesMissing = false;
+  if (!strcmp(s.live, "tides")) { tidesMissing = !addTides(frame); lastTides = millis(); }
+  if (everDrawn && !clean && !memcmp(frame, shown, SCREEN_BYTES)) return;
+  bool full = clean || !everDrawn || quickChanges >= CLEAN_EVERY;
+  display.setFullWindow();
+  display.drawBitmap(0, 0, frame, SCREEN_W, SCREEN_H, GxEPD_WHITE, GxEPD_BLACK);
+  display.display(!full);
+  display.powerOff();
+  quickChanges = full ? 0 : quickChanges + 1;
+  everDrawn = true;
+  memcpy(shown, frame, SCREEN_BYTES);
+  Serial.printf("Showing screen %d of %d (%s refresh)\n", current + 1, screenCount, full ? "full" : "quick");
+}
+
+// ---- downloads --------------------------------------------------------------
+int lastCode = 0;
+bool download(const char* path, uint8_t* into, size_t size) {
+  WiFiClientSecure net;
+  net.setCACert(ROOT_CERTS);
+  HTTPClient http;
+  http.setTimeout(15000);
+  size_t got = 0;
+  if (http.begin(net, String(PAGES_URL) + path)) {
+    lastCode = http.GET();
+    if (lastCode == 200 && http.getSize() == (int)size) {
+      WiFiClient* in = http.getStreamPtr();
+      uint32_t lastData = millis();
+      while (got < size && millis() - lastData < 15000) {
+        int n = in->available() ? in->read(into + got, min(size - got, (size_t)4096)) : 0;
+        if (n > 0) { got += n; lastData = millis(); }
+        else if (!in->connected()) break;
+        else delay(2);
+      }
+    }
+    http.end();
+  }
+  Serial.printf("%s: answer %d, %u of %u bytes\n", path, lastCode, (unsigned)got, (unsigned)size);
+  return got == size;
+}
+
+bool downloadList() {
+  WiFiClientSecure net;
+  net.setCACert(ROOT_CERTS);
+  HTTPClient http;
+  http.setTimeout(15000);
+  if (!http.begin(net, String(PAGES_URL) + "screens.txt")) return false;
+  lastCode = http.GET();
+  String text = lastCode == 200 ? http.getString() : String("");
+  http.end();
+  Serial.printf("screens.txt: answer %d\n", lastCode);
+  if (!text.startsWith("eink1\n")) return false;
+  list = text;
+  return true;
+}
+
+bool online() {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  WiFi.disconnect();
+  WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
+  for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) delay(250);
+  return WiFi.status() == WL_CONNECTED;
+}
+
+bool timeKnown() { return time(nullptr) > 1766000000; }
+
+bool wanted(const Entry& e) {
+  return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
+}
+
+bool loadDay(const char* day) {
+  Entry e[MAX_SCREENS];
+  int n = listDay(list.c_str(), day, e, MAX_SCREENS);
+  bool ok = true;
+  for (int i = 0; i < n; i++) {
+    if (!wanted(e[i]) || findSlot(e[i].id)) continue;
+    Slot* free = nullptr;
+    for (Slot& s : slots) if (!s.data) { free = &s; break; }
+    uint8_t* data = free ? (uint8_t*)ps_malloc(SCREEN_BYTES) : nullptr;
+    if (!data || !download(e[i].path, data, SCREEN_BYTES)) { ::free(data); ok = false; continue; }
+    strcpy(free->id, e[i].id);
+    free->data = data;
+  }
+  return ok;
+}
+
+// Chooses today's screens from what has been downloaded.
+void useToday() {
+  char was[13] = "", day[11], next[11];
+  if (screenCount) strcpy(was, screens[current].id);
+  dayName(time(nullptr), day);
+  dayName(tomorrow(time(nullptr)), next);
+  bool sameDay = !strcmp(day, today);
+  strcpy(today, day);
+  Entry e[MAX_SCREENS];
+  int n = listDay(list.c_str(), day, e, MAX_SCREENS);
+  screenCount = 0;
+  for (int i = 0; i < n; i++) if (wanted(e[i]) && findSlot(e[i].id)) screens[screenCount++] = e[i];
+  if (sameDay) for (int i = 0; i < screenCount; i++) if (!strcmp(was, screens[i].id)) current = i;
+  if (current >= screenCount) current = 0;
+  // Forget pictures from days gone by.
+  Entry t[MAX_SCREENS];
+  int m = listDay(list.c_str(), next, t, MAX_SCREENS);
+  for (Slot& s : slots) {
+    bool keep = !s.data;
+    for (int i = 0; i < n; i++) if (!strcmp(e[i].id, s.id)) keep = true;
+    for (int i = 0; i < m; i++) if (!strcmp(t[i].id, s.id)) keep = true;
+    if (!keep) { ::free(s.data); s.data = nullptr; }
+  }
+}
+
+bool check() {
+  lastCheck = millis();
+  checkAfter = 2 * MINUTE;  // try again soon unless everything works
+  if (!online()) return false;
+  for (int i = 0; i < 60 && !timeKnown(); i++) delay(250);
+  if (!timeKnown() || !downloadList()) return false;
+  char day[11];
+  dayName(time(nullptr), day);
+  bool ok = loadDay(day);
+  dayName(tomorrow(time(nullptr)), day);
+  ok = loadDay(day) && ok;
+  Entry c;
+  size_t bytes;
+  if (findClock(list.c_str(), c, bytes) && strcmp(c.id, facesId)) {
+    if (!faces) faces = (uint8_t*)ps_malloc(FACES * FACE_BYTES);
+    facesReady = faces && download(c.path, faces, bytes);
+    strcpy(facesId, facesReady ? c.id : "");
+    ok = ok && facesReady;
+  }
+  useToday();
+  if (ok) checkAfter = CHECK_EVERY_MIN * MINUTE;
+  return screenCount > 0;
+}
+
+void explain() {
+  char detail[80];
+  if (WiFi.status() != WL_CONNECTED) message("Can't join the Wi-Fi", "Check the name and password. It must be 2.4 GHz.");
+  else if (!timeKnown()) message("Can't get the time", "Wi-Fi is on, but the internet isn't answering.");
+  else if (!list.length()) {
+    snprintf(detail, sizeof detail, "Check PAGES_URL and that GitHub has published. Code %d.", lastCode);
+    message("Can't find your pages", detail);
+  } else message("No page for today", "Open GitHub, then Actions, and run the publish job.");
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_POWER, OUTPUT);
+  digitalWrite(PIN_POWER, HIGH);  // the screen stays blank without this
+  delay(100);
+  SPI.begin(PIN_SCK, -1, PIN_MOSI, PIN_CS);
+  display.init(115200, true, 2, false);
+  display.setRotation(0);
+  const int pins[] = {PIN_MENU, PIN_EXIT, PIN_UP, PIN_DOWN, PIN_PRESS};
+  for (int p : pins) pinMode(p, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(PIN_UP), onUp, FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIN_DOWN), onDown, FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIN_MENU), onMenu, FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIN_EXIT), onExit, FALLING);
+  attachInterrupt(digitalPinToInterrupt(PIN_PRESS), onPress, FALLING);
+  frame = (uint8_t*)ps_malloc(SCREEN_BYTES);
+  shown = (uint8_t*)ps_malloc(SCREEN_BYTES);
+  if (!frame || !shown) {
+    message("Extra memory is off", "In Arduino, set Tools > PSRAM to OPI PSRAM, then upload again.");
+    while (true) delay(1000);
+  }
+  message("Getting your pages...", "This takes about half a minute.");
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  configTzTime("GMT0BST,M3.5.0/1,M10.5.0", "uk.pool.ntp.org", "time.google.com");
+  if (check()) draw(true);
+  else explain();
+  lastChange = millis();
+}
+
+void moveTo(int n) { current = ((n % screenCount) + screenCount) % screenCount; }
+
+void loop() {
+  static int face = -1;
+  uint32_t ms = millis();
+
+  // Someone used the controls.
+  noInterrupts();
+  int turned = turns;
+  bool menu = menuHit, home = exitHit, press = pressHit;
+  turns = 0;
+  menuHit = exitHit = pressHit = false;
+  interrupts();
+  if (screenCount && (turned || home)) {
+    moveTo(home ? 0 : current + turned);
+    lastChange = ms;
+    changeAfter = REST_AFTER_DIAL_MIN * MINUTE;
+    draw(false);
+  }
+  if (press) {
+    autoChange = !autoChange;
+    lastChange = ms;
+    changeAfter = CHANGE_EVERY_MIN * MINUTE;
+    Serial.printf("Automatic changing is %s\n", autoChange ? "on" : "off");
+  }
+
+  // Midnight: tomorrow's pictures are already here, so switch first, then check.
+  bool newDay = false;
+  if (timeKnown() && list.length()) {
+    char day[11];
+    dayName(time(nullptr), day);
+    newDay = strcmp(day, today);
+    if (newDay) {
+      useToday();
+      if (screenCount) draw(true);
+    }
+  }
+
+  if (menu || newDay || ms - lastCheck >= checkAfter) {
+    bool had = everDrawn;
+    if (check()) draw(menu);
+    else if (menu || had) { if (!screenCount || menu) explain(); if (menu && screenCount) { delay(5000); draw(true); } }
+  }
+
+  if (screenCount) {
+    int f = timeKnown() ? clockFace(time(nullptr)) : -1;
+    if (f != face) {
+      face = f;
+      if (!strcmp(screens[current].live, "clock")) draw(false);
+    }
+    if (tidesMissing && millis() - lastTides > 10 * MINUTE) draw(false);
+    if (autoChange && screenCount > 1 && millis() - lastChange >= changeAfter) {
+      moveTo(current + 1);
+      lastChange = millis();
+      changeAfter = CHANGE_EVERY_MIN * MINUTE;
+      draw(false);
+    }
+  }
+  delay(20);
+}

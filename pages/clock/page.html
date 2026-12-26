@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; font-family: Bangers; }
+</style>
+<svg width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="face"><circle cx="112" cy="146" r="78"/></clipPath></defs>
+  <g id="bg"></g>
+  <g id="speed"></g>
+  <!-- alarm clock: solid shadow, then feet, hammer, bells and case -->
+  <g id="shadow" transform="translate(8 7)">
+    <circle cx="112" cy="146" r="94"/><path d="M58 214L38 254L56 258L82 226ZM166 214L186 254L168 258L142 226Z"/>
+  </g>
+  <g fill="#fff" stroke="#000" stroke-width="4" stroke-linejoin="round">
+    <path d="M58 214L38 254L56 258L82 226ZM166 214L186 254L168 258L142 226Z"/>
+    <path d="M106 54V30H118V54Z"/><rect x="96" y="18" width="32" height="15" rx="4"/>
+    <g id="bellL" transform="rotate(-38 112 146)"><path d="M78 50A34 30 0 0 1 146 50Z"/><path d="M112 20V12"/></g>
+    <g id="bellR" transform="rotate(38 112 146)"><path d="M78 50A34 30 0 0 1 146 50Z"/><path d="M112 20V12"/></g>
+  </g>
+  <g id="bellDots"></g>
+  <circle cx="112" cy="146" r="92" stroke="#fff" stroke-width="2"/>
+  <circle cx="112" cy="146" r="80" fill="#fff"/>
+  <g id="faceDots" clip-path="url(#face)"></g>
+  <g id="ticks"></g>
+  <g id="hands" stroke-linecap="round"></g>
+  <circle cx="112" cy="146" r="8"/><circle cx="112" cy="146" r="3" fill="#fff"/>
+  <g id="words"></g>
+</svg>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const words = {{WORDS}}, mins = {{MINS}}, CX = 112, CY = 146;
+const add = (p, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; p.appendChild(e); return e; };
+function halftone(g, pitch, x0, y0, x1, y1, shade) {
+  let d = "";
+  for (let r = 0, y = y0; y <= y1; y += pitch / 2, r++)
+    for (let x = x0 + (r % 2) * pitch / 2; x <= x1; x += pitch) {
+      const q = Math.max(0, Math.min(1, shade(x, y))) * pitch * .62;
+      if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+    }
+  return add(g, "path", { d });
+}
+const at = (deg, r) => { const a = deg * Math.PI / 180; return [CX + r * Math.sin(a), CY - r * Math.cos(a)]; };
+function label(text, size, max, cx, y, dark, tilt) {
+  const g = add($("words"), "g", { transform: `rotate(${tilt} ${cx} ${y + 25})` });
+  const t = add(g, "text", { "font-size": size, "letter-spacing": 1.4 }, text);
+  let w = t.getComputedTextLength(); if (w > max) { size *= max / w; t.setAttribute("font-size", size); w = t.getComputedTextLength(); } t.remove();
+  const W = w + 20, H = size * .72 + 18, x = cx - W / 2;
+  const box = (o, a) => add(g, "path", { d: `M${x + o + 5} ${y + o}h${W - 5}l-5 ${H}h${5 - W}z`, ...a });
+  box(5, { stroke: "#fff", "stroke-width": 2 });
+  box(0, { fill: dark ? "#000" : "#fff", stroke: dark ? "#fff" : "#000", "stroke-width": dark ? 3 : 4 });
+  add(g, "text", { x: x + 10, y: y + H - 9, "font-size": size, "letter-spacing": 1.4, fill: dark ? "#fff" : "#000" }, text);
+  return H;
+}
+document.fonts.load("40px Bangers").then(() => {
+  halftone($("bg"), 8, 0, 0, 400, 276, (x, y) => (Math.hypot(x - CX, y - CY) - 120) / 230);
+  for (const d of [-20, -10, 10, 20]) { const [a, b] = at(d, 124), [c, e] = at(d, 140); add($("speed"), "path", { d: `M${a} ${b}L${c} ${e}`, stroke: "#000", "stroke-width": 4, "stroke-linecap": "round" }); }
+  halftone($("faceDots"), 6, 30, 64, 194, 228, (x, y) => ((x - CX) * .7 + (y - CY) - 8) / 170);
+  for (const tilt of [-38, 38]) { const g = add($("bellDots"), "g", { transform: `rotate(${tilt} 112 146)` });
+    const c = add(document.querySelector("defs"), "clipPath", { id: "b" + tilt }); add(c, "path", { d: "M81 48A31 27 0 0 1 143 48Z" });
+    halftone(add(g, "g", { "clip-path": `url(#b${tilt})` }), 5, 78, 18, 146, 50, (x, y) => (x - 104) / 55); }
+  for (let i = 0; i < 12; i++) if (i % 3) { const [a, b] = at(i * 30, 73), [c, d] = at(i * 30, 62); add($("ticks"), "path", { d: `M${a} ${b}L${c} ${d}`, stroke: "#000", "stroke-width": 5 }); }
+  for (const [n, d] of [[12, 0], [3, 90], [6, 180], [9, 270]]) { const [x, y] = at(d, 63);
+    add($("ticks"), "text", { x, y: y + 10, "font-size": 28, "text-anchor": "middle", stroke: "#fff", "stroke-width": 5, "paint-order": "stroke" }, n); }
+  const hand = (deg, r, w) => { const [x, y] = at(deg, r), d = `M${CX} ${CY}L${x} ${y}`;
+    add($("hands"), "path", { d, stroke: "#fff", "stroke-width": w + 5 }); add($("hands"), "path", { d, stroke: "#000", "stroke-width": w }); };
+  hand(mins % 60 * 6, 46, 7); hand(mins / 2, 29, 13);
+  const X = 298, M = 146;
+  if (words.length === 2) { label(words[0], 66, M, X, 72, false, -4); label(words[1], 46, M, X, 154, true, -4); }
+  else { label(words[0], 48, M, X, 40, true, -4); label(words[1], 32, M, X, 108, false, 3); label(words[2], 62, M, X, 164, false, -4); }
+  document.body.dataset.ready = "1";
+});
+</script>

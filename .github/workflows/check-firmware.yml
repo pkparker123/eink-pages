@@ -1,0 +1,28 @@
+name: Check the display software compiles
+on:
+  push:
+    paths: ["firmware/**", ".github/workflows/check-firmware.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BOARD: esp32:esp32:esp32s3:PSRAM=opi,FlashSize=8M,PartitionScheme=huge_app
+      ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Arduino tools
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=/usr/local/bin sudo -E sh
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@2.0.17
+          arduino-cli lib install GxEPD2
+      - name: Compile the first test
+        run: arduino-cli compile --fqbn "$BOARD" firmware/first_test
+      - name: Compile the main software
+        run: |
+          cp firmware/eink_display/secrets.example.h firmware/eink_display/secrets.h
+          arduino-cli compile --fqbn "$BOARD" firmware/eink_display

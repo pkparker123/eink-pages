@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  html, body { margin: 0; background: #fff; }
+  body { width: 396px; height: 272px; position: relative; overflow: hidden; }
+  svg, .words { position: absolute; font-family: Bangers, sans-serif; }
+  svg { inset: 0; }
+  .words { display: flex; align-items: center; letter-spacing: 1.4px; }
+  .words span { width: 100%; text-align: center; text-wrap: balance; overflow-wrap: anywhere;
+                display: -webkit-box; -webkit-box-orient: vertical; padding: 0 3px; box-sizing: border-box; }
+  #song { left: 24px; top: 139px; width: 340px; height: 74px; line-height: 1.06; transform: rotate(-1.5deg); }
+  #artist { left: 24px; top: 232px; width: 344px; height: 32px; color: #fff; line-height: 1.12; }
+</style>
+<svg width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="discClip"><circle cx="296" cy="80" r="74"/></clipPath></defs>
+  <g id="bg"></g>
+  <path id="burstShadow" transform="translate(6 6)"/>
+  <path id="burst" fill="#fff" stroke="#000" stroke-width="4"/>
+  <circle cx="296" cy="80" r="74"/>
+  <g id="shine" clip-path="url(#discClip)" fill="#fff"></g>
+  <g fill="none" stroke="#fff" stroke-width="1.5"><circle cx="296" cy="80" r="66"/><circle cx="296" cy="80" r="56"/><circle cx="296" cy="80" r="46"/><circle cx="296" cy="80" r="36"/></g>
+  <circle cx="296" cy="80" r="27" fill="#fff" stroke="#000" stroke-width="3"/>
+  <path d="M296 61l5 12 13-3-8 10 8 10-13-3-5 12-5-12-13 3 8-10-8-10 13 3z"/>
+  <circle cx="296" cy="80" r="3.5" fill="#fff"/>
+  <!-- tonearm -->
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M378 18L370 78L342 104" stroke="#000" stroke-width="12"/><path d="M378 18L370 78L342 104" stroke="#fff" stroke-width="6"/>
+    <path d="M346 96L334 112" stroke="#000" stroke-width="16"/><path d="M345 98L336 110" stroke="#fff" stroke-width="8"/>
+  </g>
+  <circle cx="378" cy="18" r="12" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="378" cy="18" r="4"/>
+  <g id="bars"></g>
+  <g id="caption" transform="translate(8 10) rotate(-2.5 0 20)"></g>
+  <!-- song box and artist strip -->
+  <g transform="rotate(-1.5 198 176)">
+    <path d="M18 138H388L382 222H12Z"/>
+    <path d="M12 131H382L376 215H6Z" fill="#fff" stroke="#000" stroke-width="4"/>
+  </g>
+  <path d="M14 227H384L379 263H9Z" stroke="#fff" stroke-width="3"/>
+</svg>
+<div class="words" id="song"><span>{{SONG}}</span></div>
+<div class="words" id="artist"><span>{{ARTIST}}</span></div>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const add = (p, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; p.appendChild(e); return e; };
+function halftone(g, pitch, x0, y0, x1, y1, shade) {
+  let d = "";
+  for (let r = 0, y = y0; y <= y1; y += pitch / 2, r++)
+    for (let x = x0 + (r % 2) * pitch / 2; x <= x1; x += pitch) {
+      const q = Math.max(0, Math.min(1, shade(x, y))) * pitch * .62;
+      if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+    }
+  add(g, "path", { d });
+}
+// Largest lettering that fits, then "..." if a very long name still won't.
+function fit(id, max, min, lines) {
+  const box = $(id), s = box.firstElementChild; let f = max;
+  s.style.display = "block";
+  const over = () => { const n = Math.round(s.scrollHeight / parseFloat(getComputedStyle(s).lineHeight));
+    return s.scrollHeight > box.clientHeight || n > lines || s.scrollWidth > s.clientWidth; };
+  const broken = () => { s.style.overflowWrap = "normal"; const b = s.scrollWidth > s.clientWidth; s.style.overflowWrap = "anywhere"; return b; };
+  do box.style.fontSize = f + "px"; while ((over() || broken()) && (f -= .5) >= min);
+  if (f < min) { const lh = parseFloat(getComputedStyle(s).lineHeight), n = Math.floor(box.clientHeight / lh);
+    Object.assign(s.style, { display: "-webkit-box", webkitLineClamp: n, overflow: "hidden", maxHeight: n * lh - 1 + "px" }); }
+}
+document.fonts.load("40px Bangers").then(() => {
+  halftone($("bg"), 8, 0, 0, 400, 276, (x, y) => (x + y * .9 - 150) / 420);
+  let d = ""; const jag = [1, .9, 1.03, .92, .98, .9, 1.02, .93, 1, .91, 1.04, .9, .98];
+  for (let i = 0; i < 26; i++) { const a = i * Math.PI / 13 - 1.5, k = i % 2 ? 86 : 112 * jag[i / 2]; d += `${i ? "L" : "M"}${(296 + k * 1.12 * Math.cos(a)).toFixed(1)} ${(80 + k * Math.sin(a)).toFixed(1)}`; }
+  $("burst").setAttribute("d", d + "Z"); $("burstShadow").setAttribute("d", d + "Z");
+  halftone($("shine"), 5, 220, 4, 372, 156, (x, y) => { const a = Math.atan2(y - 80, x - 296); return .5 - Math.abs(Math.sin(a - Math.PI * .28)) * 1.5; });
+  [26, 44, 34, 54, 22, 40, 50, 30].forEach((h, i) => {
+    const x = 14 + i * 19, y = 122 - h;
+    add($("bars"), "rect", { x: x + 3, y: y + 3, width: 14, height: h });
+    add($("bars"), "rect", { x, y, width: 14, height: h, fill: "#fff", stroke: "#000", "stroke-width": 2.5 });
+    const g = add($("bars"), "g", {}); halftone(g, 5, x + 3, y + 5, x + 11, 119, (a, b) => (b - y) / 62);
+  });
+  const t = "NOW PLAYING", g = $("caption"), probe = add(g, "text", { "font-size": 33, "letter-spacing": 1.4 }, t), w = probe.getComputedTextLength(); probe.remove();
+  const box = (o, a) => add(g, "path", { d: `M${o + 4} ${o}h${w + 16}l-4 38h${-w - 16}z`, ...a });
+  box(4, { stroke: "#fff", "stroke-width": 2 }); box(0, { stroke: "#fff", "stroke-width": 3 });
+  add(g, "text", { x: 11, y: 31, "font-size": 33, "letter-spacing": 1.4, fill: "#fff" }, t);
+  fit("song", 58, 21, 3); fit("artist", 27, 20, 1);
+  document.body.dataset.ready = "1";
+});
+</script>

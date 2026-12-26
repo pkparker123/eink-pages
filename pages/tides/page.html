@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; font-family: Bangers; }
+</style>
+<svg width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="lit"><path id="litShape"/></clipPath>
+    <clipPath id="disc"><circle cx="334" cy="58" r="47"/></clipPath>
+  </defs>
+  <rect width="396" height="272"/>
+  <g id="glow" fill="#fff"></g>
+  <g id="stars" fill="#fff"></g>
+  <circle cx="334" cy="58" r="51"/>
+  <g id="dark" clip-path="url(#disc)" fill="#fff"></g>
+  <g clip-path="url(#lit)"><rect x="280" y="0" width="110" height="110" fill="#fff"/><g id="craters"></g></g>
+  <circle cx="334" cy="58" r="47" fill="none" stroke="#fff" stroke-width="2.5"/>
+  <g id="title" transform="translate(8 9) rotate(-2 0 30)"></g>
+  <text x="14" y="86" font-size="25" letter-spacing="1.4" fill="#fff">{{PHASE}}</text>
+  <text x="14" y="112" font-size="21" letter-spacing="1.3" fill="#fff">{{NEXT}}</text>
+  <!-- covered by the display once it has today's tides -->
+  <text x="198" y="222" font-size="25" letter-spacing="1.4" fill="#fff" text-anchor="middle">Tide times unavailable</text>
+</svg>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const angle = {{ANGLE}} * Math.PI / 180, MX = 334, MY = 58, R = 47;
+const add = (p, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; p.appendChild(e); return e; };
+function halftone(g, pitch, x0, y0, x1, y1, shade) {
+  let d = "";
+  for (let r = 0, y = y0; y <= y1; y += pitch / 2, r++)
+    for (let x = x0 + (r % 2) * pitch / 2; x <= x1; x += pitch) {
+      const q = Math.max(0, Math.min(1, shade(x, y))) * pitch * .62;
+      if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+    }
+  add(g, "path", { d });
+}
+function drawMoon() {
+  // Northern hemisphere: a growing moon is lit on the right.
+  const waxing = Math.sin(angle) >= 0, c = Math.cos(angle), s = waxing ? 1 : 0;
+  $("litShape").setAttribute("d", `M${MX} ${MY - R}A${R} ${R} 0 0 ${s} ${MX} ${MY + R}` +
+    `A${Math.max(.01, Math.abs(c) * R)} ${R} 0 0 ${(c > 0) === waxing ? 0 : 1} ${MX} ${MY - R}Z`);
+  halftone($("dark"), 7, 280, 4, 390, 112, () => .3);
+  const seas = [[316, 42, 15], [338, 34, 11], [354, 50, 11], [312, 66, 12], [346, 66, 8], [330, 90, 6]];
+  halftone($("craters"), 5, 280, 4, 390, 112, (x, y) => Math.max(...seas.map(([a, b, r]) => Math.min(.5, (1.5 - Math.hypot(x - a, y - b) / r) * .7)), 0));
+  halftone($("glow"), 8, 0, 0, 400, 200, (x, y) => .62 - (Math.hypot(x - MX, y - MY) - 50) / 75);
+}
+document.fonts.load("40px Bangers").then(() => {
+  drawMoon();
+  for (const [x, y, r] of [[222, 22, 5], [262, 98, 4], [205, 62, 3], [246, 46, 3], [384, 118, 4]])
+    add($("stars"), "path", { d: `M${x} ${y - r * 1.6}l${r * .4} ${r * 1.2}l${r * 1.2} ${r * .4}l${-r * 1.2} ${r * .4}l${-r * .4} ${r * 1.2}l${-r * .4} ${-r * 1.2}l${-r * 1.2} ${-r * .4}l${r * 1.2} ${-r * .4}z`, stroke: "#000", "stroke-width": 3, "paint-order": "stroke" });
+  const g = $("title"), t = "EXMOUTH TIDES", probe = add(g, "text", { "font-size": 36, "letter-spacing": 1.4 }, t), w = probe.getComputedTextLength(); probe.remove();
+  add(g, "path", { d: `M4 0h${w + 16}l-4 40h${-w - 16}z`, fill: "#fff" });
+  add(g, "text", { x: 10, y: 33, "font-size": 36, "letter-spacing": 1.4 }, t);
+  document.body.dataset.ready = "1";
+});
+</script>

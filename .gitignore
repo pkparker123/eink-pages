@@ -1,0 +1,6 @@
+secrets.h
+site/
+out/
+__pycache__/
+_built.html
+.DS_Store
