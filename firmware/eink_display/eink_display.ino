@@ -18,9 +18,16 @@
 #include "secrets.h"
 #include "certs.h"
 #include "core.h"
+#include <Preferences.h>
+#include "music.h"
+#include "music_certs.h"
+#ifndef SPOTIFY_REFRESH_TOKEN  // an older secrets.h, from before the music page
+#define SPOTIFY_CLIENT_ID ""
+#define SPOTIFY_CLIENT_SECRET ""
+#define SPOTIFY_REFRESH_TOKEN ""
+#endif
 #if __has_include("home_map.h")
 #include "home_map.h"   // private: where home is, and the map around it
-#include <Preferences.h>
 #include "planes.h"
 #include "plane_certs.h"
 #define WATCH_PLANES
@@ -33,6 +40,7 @@ const uint32_t REST_AFTER_DIAL_MIN = 60;  // leave it alone after someone uses t
 const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
 const int CLEAN_EVERY = 8;                // full flash after this many quick changes
 const uint32_t LOOK_EVERY_SEC = 20;       // look for aircraft (adsb.fi allows up to one look a second)
+const uint32_t MUSIC_EVERY_SEC = 15;      // ask Spotify what's on, but only while the music page is showing
 
 // ---- wiring on the board -------------------------------------------------
 const int PIN_POWER = 7, PIN_SCK = 12, PIN_MOSI = 11, PIN_CS = 45, PIN_DC = 46, PIN_RST = 47, PIN_BUSY = 48;
@@ -172,6 +180,142 @@ uint32_t lookForPlanes() {
 void watchPlanes(void*) { while (true) vTaskDelay(pdMS_TO_TICKS(lookForPlanes() * 1000)); }
 #endif
 
+// ---- music ------------------------------------------------------------------
+// The display asks Spotify directly, so what you play is never published. It can only
+// read what's playing: the sign-in doesn't allow it to change anything in your account.
+SemaphoreHandle_t musicLock;
+Music music;
+MusicState musicState = MUSIC_OFFLINE;
+volatile bool musicChanged = false, musicShowing = false;
+uint32_t musicAt = 0, musicWait = 0;         // when we last asked, and how long to leave it (ms)
+
+String textFrom(const char* json, const char* key) {
+  String out;
+  char quoted[24];
+  snprintf(quoted, sizeof quoted, "\"%s\"", key);
+  const char* p = strstr(json, quoted);
+  if (!p) return out;
+  p += strlen(quoted);
+  while (*p == ' ' || *p == ':') p++;
+  if (*p++ != '"') return out;
+  const char* end = strchr(p, '"');
+  if (end) for (; p < end; p++) out += *p;
+  return out;
+}
+// The sign-in in secrets.h buys short passes that last an hour. If Spotify swaps the sign-in
+// for a new one, the new one is kept in the display's own memory.
+String musicPass;
+uint32_t passAt = 0, passFor = 0;
+MusicState getPass() {
+  if (musicPass.length() && millis() - passAt < passFor) return MUSIC_OK;
+  musicPass = "";
+  String signIn = SPOTIFY_REFRESH_TOKEN;
+  Preferences store;
+  if (store.begin("music", true)) {
+    if (store.getString("from", "") == signIn) signIn = store.getString("now", signIn);
+    store.end();
+  }
+  WiFiClientSecure net;
+  net.setCACert(MUSIC_CERTS);
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (!http.begin(net, "https://accounts.spotify.com/api/token")) return MUSIC_OFFLINE;
+  http.setAuthorization(SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET);
+  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+  int code = http.POST(String("grant_type=refresh_token&refresh_token=") + signIn);
+  String text = code > 0 ? http.getString() : String("");
+  http.end();
+  Serial.printf("Spotify sign-in: answer %d\n", code);
+  if (code == 200) {
+    musicPass = textFrom(text.c_str(), "access_token");
+    passAt = millis();
+    passFor = 50 * MINUTE;
+    String swapped = textFrom(text.c_str(), "refresh_token");
+    if (swapped.length() && !(swapped == signIn) && store.begin("music", false)) {
+      store.putString("now", swapped);
+      store.putString("from", SPOTIFY_REFRESH_TOKEN);
+      store.end();
+    }
+    return musicPass.length() ? MUSIC_OK : MUSIC_OFFLINE;
+  }
+  if (strstr(text.c_str(), "invalid_grant")) return MUSIC_SIGN_IN;
+  if (strstr(text.c_str(), "invalid_client")) return MUSIC_KEYS;
+  return MUSIC_OFFLINE;
+}
+int askSpotify(const char* what, String& text) {
+  WiFiClientSecure net;
+  net.setCACert(MUSIC_CERTS);
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (!http.begin(net, String("https://api.spotify.com/v1/me/player/") + what)) return -1;
+  http.addHeader("Authorization", String("Bearer ") + musicPass);
+  int code = http.GET();
+  text = code == 200 ? http.getString() : String("");
+  http.end();
+  if (code != 200 && code != 204) Serial.printf("Spotify: answer %d\n", code);
+  return code;
+}
+void lookForMusic() {
+  UseNet hold;
+  if (musicAt && millis() - musicAt < musicWait) return;   // someone else has just asked
+  static Music fresh;                                      // these are only touched while we hold the internet
+  static Songs seen, spotify;
+  static Song song;
+  static uint32_t lastAt = 0, seenAt = 0;
+  static bool playing = false;
+  static int failures = 0;
+  MusicState state = MUSIC_OFFLINE;
+  int code = 0;
+  if (WiFi.status() == WL_CONNECTED && time(nullptr) > 1766000000) {
+    state = getPass();
+    if (state == MUSIC_OK) {
+      String text;
+      static Song was;
+      was = song;
+      bool wasPlaying = playing;
+      if (seenAt && millis() - seenAt > 60 * MINUTE) seen.count = 0;   // too old to trust over Spotify's own list
+      code = askSpotify("currently-playing?additional_types=track,episode", text);
+      if (code == 204) { song = {}; playing = false; }
+      if (code == 204 || (code == 200 && readNow(text.c_str(), playing, song))) {
+        if (playing) { putFirst(seen, song); seenAt = millis(); }
+        // Ask what came before when the song changes or stops, then once a minute.
+        if (!lastAt || playing != wasPlaying || !sameSong(song, was) || millis() - lastAt > MINUTE) {
+          code = askSpotify("recently-played?limit=20", text);
+          if (code == 200 && readLast(text.c_str(), spotify)) lastAt = millis();
+          else if (!playing) state = MUSIC_OFFLINE;          // the song that's on is still worth showing
+        }
+        arrange(fresh, playing, song, seen, spotify);
+      } else state = MUSIC_OFFLINE;
+      if (code == 401) musicPass = "";                       // the pass ran out early: get another next time
+      if (code == 403) state = MUSIC_REFUSED;
+    }
+  }
+  if (state == MUSIC_OK) failures = 0;
+  else if (failures < 5) failures++;
+  musicWait = MUSIC_EVERY_SEC * 1000 << failures;           // ease off when something is wrong
+  if (code == 429 || state == MUSIC_SIGN_IN || state == MUSIC_KEYS) musicWait = 10 * MINUTE;
+  musicAt = millis();
+  // One missed answer isn't worth a flash of the screen, so carry on with what we had.
+  if (state == MUSIC_OFFLINE && failures < 3 && musicState == MUSIC_OK) return;
+  xSemaphoreTake(musicLock, portMAX_DELAY);
+  if (state != musicState || (state == MUSIC_OK && memcmp(&music, &fresh, sizeof music))) {
+    musicChanged = true;
+    musicState = state;
+    if (state == MUSIC_OK) {
+      music = fresh;
+      Serial.printf("Spotify: %s\n", music.playing ? "playing" : "nothing playing");
+    }
+  }
+  xSemaphoreGive(musicLock);
+}
+// In the background, so the dial carries on as normal.
+void watchMusic(void*) {
+  while (true) {
+    if (musicShowing) lookForMusic();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+}
+
 bool addTides(uint8_t* picture) {
   UseNet hold;
   // Asked for afresh each time and never saved, as the Admiralty's terms require.
@@ -216,6 +360,17 @@ void draw(bool clean) {
     drawPlanes(frame, planeLog, HOME_MAP, planesOk);
   }
 #endif
+  musicShowing = !strcmp(s.live, "music");
+  if (musicShowing) {
+    if (!musicAt || millis() - musicAt > 2 * MUSIC_EVERY_SEC * 1000) lookForMusic();  // don't show an old song first
+    static Music copy;
+    xSemaphoreTake(musicLock, portMAX_DELAY);
+    musicChanged = false;
+    copy = music;
+    MusicState state = musicState;
+    xSemaphoreGive(musicLock);
+    drawMusic(frame, copy, state);
+  }
   if (everDrawn && !clean && !memcmp(frame, shown, SCREEN_BYTES)) return;
   bool full = clean || !everDrawn || quickChanges >= CLEAN_EVERY;
   display.setFullWindow();
@@ -283,6 +438,7 @@ bool wanted(const Entry& e) {
 #ifndef WATCH_PLANES
   if (!strcmp(e.live, "planes")) return false;  // needs the private home_map.h
 #endif
+  if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
 }
 
@@ -385,6 +541,7 @@ void setup() {
   }
   message("Getting your pages...", "This takes about half a minute.");
   netLock = xSemaphoreCreateRecursiveMutex();
+  musicLock = xSemaphoreCreateMutex();
 #ifdef WATCH_PLANES
   planeLock = xSemaphoreCreateMutex();
   loadPlanes();
@@ -395,6 +552,7 @@ void setup() {
   if (check()) draw(true);
   else explain();
   lastChange = millis();
+  if (strlen(SPOTIFY_REFRESH_TOKEN)) xTaskCreatePinnedToCore(watchMusic, "music", 16384, nullptr, 1, nullptr, 0);
 #ifdef WATCH_PLANES
   xTaskCreatePinnedToCore(watchPlanes, "planes", 16384, nullptr, 1, nullptr, 0);
 #endif
@@ -453,6 +611,7 @@ void loop() {
 #ifdef WATCH_PLANES
     if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
 #endif
+    if (musicChanged && !strcmp(screens[current].live, "music")) draw(false);
     if (tidesMissing && millis() - lastTides > 10 * MINUTE) draw(false);
     if (autoChange && screenCount > 1 && millis() - lastChange >= changeAfter) {
       moveTo(current + 1);

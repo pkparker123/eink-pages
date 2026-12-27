@@ -1,9 +1,9 @@
-"""Uses a made-up song from sample.json until ListenBrainz is connected."""
-import json
-from html import escape
-from pathlib import Path
+"""The display finds out what's playing by itself, so nothing about it is ever published here.
+
+tools/make_music_art.py uses the other two pictures, "playing" and "last", for the display's software.
+"""
+import os
 
 
 def get_data(now=None):
-    s = json.loads((Path(__file__).parent / "sample.json").read_text())
-    return {"SONG": escape(s["song"]), "ARTIST": escape(s["artist"])}
+    return {"MODE": os.environ.get("MUSIC_ART", "waiting")}

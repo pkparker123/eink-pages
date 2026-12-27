@@ -12,3 +12,9 @@
 // The tides screen appears by itself once both are filled in.
 #define ADMIRALTY_KEY       ""
 #define EXMOUTH_STATION_ID  ""
+
+// Leave these three empty until you have run tools/spotify_sign_in.sh, which makes them for you.
+// The music screen appears by itself once they are filled in.
+#define SPOTIFY_CLIENT_ID      ""
+#define SPOTIFY_CLIENT_SECRET  ""
+#define SPOTIFY_REFRESH_TOKEN  ""

@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the tides (once they're turned on), famous birthdays and military flyovers (once it has `home_map.h`).
+The screens are the clock, the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) and Spotify (once you've signed in).
 
 ## Turning on the tides
 
@@ -65,6 +65,18 @@ The screens are the clock, the tides (once they're turned on), famous birthdays 
 
 The display asks for the tides each time it shows them and doesn't save them.
 They are a guide only: check official times before going in or near the water.
+
+## Turning on Spotify
+
+The music page shows the song that's playing and the three before it. The display asks Spotify directly, so what you play is never published. You need Spotify Premium.
+
+1. In the [Spotify dashboard](https://developer.spotify.com/dashboard), create an app. Set the Redirect URI to `http://127.0.0.1:8888/callback` and tick **Web API**.
+2. On a Mac, open Terminal, type `bash ` with a space after it, drag `tools/spotify_sign_in.sh` onto the window and press Return. Follow what it says. It asks only for permission to read what you're playing and have played.
+3. Paste the three lines it makes at the end of `secrets.h`, then upload `eink_display.ino` again.
+
+Spotify ends every sign-in after six months. When the page says "Please sign in again", repeat steps 2 and 3. To cut the display off sooner, remove the app under **Manage apps** in your Spotify account.
+
+The page is drawn by `music.h`. After changing `pages/music/page.html`, run `python tools/make_music_art.py` and upload again.
 
 ## If something goes wrong
 
@@ -90,8 +102,6 @@ If the power goes off, the last picture stays on the screen, so the clock will b
 - To preview on your computer: `pip install -r requirements.txt`, then `playwright install chromium`, then `python preview.py date`.
 
 GitHub remakes the pages every six hours and prepares 35 days ahead. It stops doing this after about 60 days without any changes to the repository. If you get an email about it, press **Enable workflow** in the Actions tab.
-
-The music page is a design only, and is switched off until ListenBrainz has been tried.
 
 ## Famous birthdays
 
