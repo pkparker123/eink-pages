@@ -124,7 +124,7 @@ The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) d
 
 ## Weather
 
-The next 24 hours: temperature as a line, rain as bars in millimetres, the strongest gusts, and a symbol every two hours. Fine dots mark the night. Gusts of 35 mph or more get a black box.
+The next 24 hours: temperature as a line, rain as bars in millimetres, and a symbol every two hours. The ruler has a mark for every hour. Fine dots mark the night. A black bar covers the hours when gusts reach 35 mph or more, and nothing is shown when the wind is lighter.
 
 - The display gets it from [Open-Meteo](https://open-meteo.com), which is free for non-commercial use and needs no key. The forecast is the Met Office's. Both ask for credit (CC BY 4.0 and CC BY-SA 4.0).
 - Home's position comes from the private `home_map.h`, rounded to about 10 km before it's sent.

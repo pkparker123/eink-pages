@@ -5,7 +5,7 @@
 #include "plane_glyphs.h"
 #include "weather_art.h"
 
-const float GUSTY_MPH = 35;                   // gusts this strong get the windy symbol
+const float BREEZY_MPH = 20, WINDY_MPH = 35, GALE_MPH = 50;   // strongest gusts. Below windy, no figures are shown
 const int HOURS = 24, KEPT = 36;              // spare hours, in case the next forecast is late
 
 struct Hour { int64_t at; float temp, feels, rain, gust; int16_t code, day; };
@@ -175,16 +175,22 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   snprintf(s, sizeof s, rain >= 9.95f ? "%.0f mm" : "%.1f mm", rain);
   songText(b, s, 6, 326, 22, true);
   swirl(b, 311, 48, true);
-  snprintf(s, sizeof s, "%ld mph", lroundf(gust));
+  if (gust >= WINDY_MPH) snprintf(s, sizeof s, "%ld mph", lroundf(gust));
+  else snprintf(s, sizeof s, gust >= BREEZY_MPH ? "Breezy" : "Light");
   songText(b, s, 6, 326, 43, true);
 
   // The chart. Night hours are shaded with fine dots.
-  const int TOP = 66, X0 = 41, X1 = 389, T_HIGH = 116, T_LOW = 163, R_BASE = 226, R_TOP = 183, W_TOP = 229, FOOT = 257;
+  const int TOP = 66, X0 = 11, X1 = 385, T_HIGH = 116, T_LOW = 163, R_BASE = 226, R_TOP = 183, W_TOP = 230, RULER = 251, FOOT = 257;
   auto at = [&](float i) { return X0 + (X1 - X0) * i / HOURS; };
   box(b, 1, TOP - 2, HALF_W, 2, false);
   for (int px_ = X0; px_ <= X1; px_++) {
     int i = (int)((px_ - X0) * HOURS / (float)(X1 - X0));
     if (!h[i > 23 ? 23 : i].day) for (int y = TOP + 1; y < R_BASE; y++) if (y % 4 == 0 && (px_ + (y % 8 ? 2 : 0)) % 4 == 0) px(b, px_, y, false);
+  }
+
+  for (int i = 1; i < HOURS; i++) {                             // a dashed line at midnight
+    time_t when = (time_t)h[i].at;
+    if (localtime(&when)->tm_hour == 0) for (int y = TOP + 29; y < R_BASE; y++) if (y % 6 < 3) px(b, lroundf(at(i)), y, false);
   }
 
   // Rain, as bars that fill the hour they fall in.
@@ -199,11 +205,11 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   for (int i = 1; i <= HOURS; i++) {                            // write the amount on each peak
     float v = h[i].rain, before = i > 1 ? h[i - 1].rain : 0, after = i < HOURS ? h[i + 1].rain : 0;
     if (v < .1f || v < before || v <= after || i - last < 3) continue;
-    snprintf(s, sizeof s, v >= 9.95f ? "%.0f" : "%.1f", v);
-    note(b, s, lroundf(at(i - .5f)), R_BASE - (int)lroundf(v / scale * (R_BASE - R_TOP)) - 15, false, true);
+    snprintf(s, sizeof s, v >= 9.95f ? "%.0fMM" : "%.1fMM", v);
+    note(b, s, (int)fminf(X1 - 20, fmaxf(X0 + 20, at(i - .5f))), R_BASE - (int)lroundf(v / scale * (R_BASE - R_TOP)) - 15, false, true);
     last = i;
   }
-  if (rain < .1f) note(b, "NO RAIN EXPECTED", (X0 + X1) / 2, 203, false, true);
+  if (rain < .1f) note(b, "NO RAIN EXPECTED", (X0 + X1) / 2, 206, false, true);
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
@@ -234,24 +240,57 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
     songText(b, inC(h[k].temp), 6, cx - wide / 2 + 1, y, false);
   }
 
-  // Symbols, wind and times, every two hours.
+  // A symbol every two hours.
   for (int i = 0; i < HOURS; i += 2) {
-    int cx = lroundf(at(i + .5f));
     // Of the two hours, show whichever matters more. Codes get higher as the weather gets worse.
     const Hour& worse = h[i + 1].code > h[i].code && h[i + 1].code > 3 ? h[i + 1] : h[i];
-    symbol(b, symbolFor(worse.code, worse.day), cx - 12, TOP + 3, false);
-    const Hour& blow = h[i + 1].gust > h[i].gust ? h[i + 1] : h[i];
-    bool strong = blow.gust >= GUSTY_MPH;
-    snprintf(s, sizeof s, "%ld", lroundf(blow.gust));
-    if (strong) { box(b, cx - 12, W_TOP, 25, 27, false); swirl(b, cx, W_TOP + 3, true); note(b, s, cx, W_TOP + 12, true, false); }
-    else note(b, s, cx, W_TOP + 8, false, false);
+    symbol(b, symbolFor(worse.code, worse.day), (int)lroundf(at(i + 1)) - 12, TOP + 3, false);
+  }
+
+  // Wind: a black bar over the hours when it's strong, and nothing otherwise.
+  bool any = false;
+  for (int i = 0; i < HOURS; i++) {
+    if (h[i].gust < WINDY_MPH) continue;
+    int end = i;
+    float top = 0;
+    for (int k = i; k < HOURS && k <= end + 2; k++) if (h[k].gust >= WINDY_MPH) end = k;   // carry on over a short lull
+    for (int k = i; k <= end; k++) top = fmaxf(top, h[k].gust);
+    int l = lroundf(at(i)), wide = lroundf(at(end + 1)) - l;
+    if (wide < 22) wide = 22;                                   // room for the symbol
+    if (l + wide > X1) l = X1 - wide;
+    box(b, l, W_TOP, wide, 18, false);
+    // As many words as will fit.
+    const char* word_ = top >= GALE_MPH ? "VERY WINDY" : "WINDY";
+    char full[32], some[32], few[8];
+    snprintf(full, sizeof full, "%s - GUSTS %ld MPH", word_, lroundf(top));
+    snprintf(some, sizeof some, "%s %ld MPH", word_, lroundf(top));
+    snprintf(few, sizeof few, "%ld", lroundf(top));
+    const char* say = "";
+    const char* const tries[] = {few, word_, some, full};
+    for (const char* t : tries) if (noteWidth(t) + 26 <= wide) say = t;
+    int all = 16 + (*say ? noteWidth(say) + 5 : 0), from = l + (wide - all) / 2;
+    swirl(b, from + 8, W_TOP + 5, true);
+    if (*say) note(b, say, from + 21 + noteWidth(say) / 2, W_TOP + 1, true, false);
+    any = true;
+    i = end;
+  }
+  if (!any) note(b, "NO STRONG WIND", (X0 + X1) / 2, W_TOP + 2, false, false);
+
+  // The time: a mark for every hour, longer every third hour, with the day's name at midnight.
+  box(b, X0, RULER, X1 - X0 + 1, 2, false);
+  for (int i = 0; i <= HOURS; i++) {
     time_t when = (time_t)h[i].at;
     struct tm t = *localtime(&when);
-    snprintf(s, sizeof s, "%02d", t.tm_hour % 24);
-    note(b, i ? s : "NOW", i ? lroundf(at(i)) : X0, FOOT, false, false);
+    int cx = lroundf(at(i)), hour = t.tm_hour % 24;
+    bool named = hour % 3 == 0;
+    box(b, cx - (named ? 1 : 0), RULER, named ? 3 : 1, named ? 7 : 5, false);
+    if (!i) { note(b, "NOW", X0 + noteWidth("NOW") / 2 - 6, FOOT + 1, false, false); continue; }
+    if (!named || cx < X0 + 46 || cx > HALF_W - 19) continue;
+    if (hour) { snprintf(s, sizeof s, "%02d:00", hour); note(b, s, cx, FOOT + 1, false, false); }
+    else {
+      static const char* const DAYS_[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+      box(b, cx - 18, FOOT, 37, 15, false);
+      note(b, DAYS_[t.tm_wday % 7], cx, FOOT + 1, true, false);
+    }
   }
-  note(b, "*C", 17, 134, false, false);
-  note(b, "MM", 17, 200, false, false);
-  note(b, "GUST", 17, W_TOP + 1, false, false);
-  note(b, "MPH", 17, W_TOP + 13, false, false);
 }
