@@ -64,11 +64,12 @@ def song_letters(filename):
     for size in sizes:
         f, big, rows, bits = ImageFont.truetype(BANGERS, size), ImageFont.truetype(BANGERS, size * 4), [], bytearray()
         for c in keep:
-            w, tall = round(f.getlength(chr(c))) + 3, round(size * 1.35)
+            w, tall = round(f.getlength(chr(c))) + 3 + size // 6, round(size * 1.35)  # slanted letters lean past their width
             im = Image.new("L", (w * 4, tall * 4), 0)
             ImageDraw.Draw(im).text((4, 0), chr(c), 255, font=big)
             im = im.resize((w, tall), Image.BOX).point(lambda v: 255 * (v >= 128)).convert("1")
             box = im.getbbox() or (0, 0, 1, 1)
+            w = max(box[2], 1)
             part = im.crop((0, box[1], w, box[3]))
             rows.append(f"{{{w},{part.height},{box[1]},{round(f.getlength(chr(c))) + (2 if size > 40 else 1)},{len(bits)}}}")
             bits += part.tobytes()

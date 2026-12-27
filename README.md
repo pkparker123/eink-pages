@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in) and the next cycling races.
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in) and the next cycling races.
 
 ## Turning on the tides
 
@@ -121,6 +121,15 @@ The display looks for military aircraft within 5 km of home every 20 seconds, us
 - The code is in `planes.h`. `NEAR_KM` sets how close counts, and `LOOK_EVERY_SEC` in `eink_display.ino` sets how often it looks.
 
 The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
+
+## Weather
+
+The next 24 hours: temperature as a line, rain as bars in millimetres, the strongest gusts, and a symbol every two hours. Fine dots mark the night. Gusts of 35 mph or more get a black box.
+
+- The display gets it from [Open-Meteo](https://open-meteo.com), which is free for non-commercial use and needs no key. The forecast is the Met Office's. Both ask for credit (CC BY 4.0 and CC BY-SA 4.0).
+- Home's position comes from the private `home_map.h`, rounded to about 10 km before it's sent.
+- The forecast is refreshed every 20 minutes while the page is showing. If that fails, the last one carries on for up to 12 hours.
+- The code is in `weather.h`. The symbols come from `python tools/make_weather_art.py`.
 
 ## WorldTour cycling
 

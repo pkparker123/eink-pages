@@ -21,6 +21,7 @@
 #include <Preferences.h>
 #include "music.h"
 #include "music_certs.h"
+#include "weather.h"
 #ifndef SPOTIFY_REFRESH_TOKEN  // an older secrets.h, from before the music page
 #define SPOTIFY_CLIENT_ID ""
 #define SPOTIFY_CLIENT_SECRET ""
@@ -31,6 +32,9 @@
 #include "planes.h"
 #include "plane_certs.h"
 #define WATCH_PLANES
+#ifndef HOME_NAME
+#define HOME_NAME ""
+#endif
 #endif
 
 // ---- settings you might want to change -----------------------------------
@@ -40,6 +44,7 @@ const uint32_t REST_AFTER_DIAL_MIN = 60;  // leave it alone after someone uses t
 const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
 const int CLEAN_EVERY = 8;                // full flash after this many quick changes
 const uint32_t LOOK_EVERY_SEC = 20;       // look for aircraft (adsb.fi allows up to one look a second)
+const uint32_t WEATHER_EVERY_MIN = 20;    // get a new forecast, but only while the weather page is showing
 const uint32_t MUSIC_EVERY_SEC = 15;      // ask Spotify what's on, but only while the music page is showing
 
 // ---- wiring on the board -------------------------------------------------
@@ -316,6 +321,38 @@ void watchMusic(void*) {
   }
 }
 
+#ifdef WATCH_PLANES
+// ---- weather ----------------------------------------------------------------
+Weather weather;
+uint32_t weatherAt = 0, weatherTry = 0;
+void getWeather() {
+  if (weatherAt && millis() - weatherAt < WEATHER_EVERY_MIN * MINUTE) return;
+  if (weatherTry && millis() - weatherTry < MINUTE) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+  UseNet hold;
+  WiFiClientSecure net;
+  net.setCACert(ROOT_CERTS);
+  HTTPClient http;
+  http.setTimeout(10000);
+  // Rounded to about 10 km, so the service only learns the town. "ukmo_seamless" is the Met Office's forecast.
+  char url[400];
+  snprintf(url, sizeof url,
+           "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&hourly=temperature_2m,apparent_temperature,"
+           "precipitation,weather_code,wind_gusts_10m,is_day&models=ukmo_seamless&wind_speed_unit=mph&timeformat=unixtime"
+           "&timezone=Europe%%2FLondon&forecast_hours=36", HOME_LAT, HOME_LON);
+  int code = 0;
+  bool good = false;
+  if (http.begin(net, url)) {
+    code = http.GET();
+    if (code == 200) good = readWeather(http.getString().c_str(), weather);
+    http.end();
+  }
+  weatherTry = millis();
+  if (good) weatherAt = millis();
+  Serial.printf("Weather: answer %d, %s\n", code, good ? "new forecast" : "no use");
+}
+#endif
+
 bool addTides(uint8_t* picture) {
   UseNet hold;
   // Asked for afresh each time and never saved, as the Admiralty's terms require.
@@ -358,6 +395,10 @@ void draw(bool clean) {
     xSemaphoreGive(planeLock);
     if (strcmp(planeLog.day, today)) planeLog.count = 0;
     drawPlanes(frame, planeLog, HOME_MAP, planesOk);
+  }
+  if (!strcmp(s.live, "weather")) {
+    getWeather();
+    drawWeather(frame, weather, time(nullptr), HOME_NAME);
   }
 #endif
   musicShowing = !strcmp(s.live, "music");
@@ -436,7 +477,7 @@ bool timeKnown() { return time(nullptr) > 1766000000; }
 
 bool wanted(const Entry& e) {
 #ifndef WATCH_PLANES
-  if (!strcmp(e.live, "planes")) return false;  // needs the private home_map.h
+  if (!strcmp(e.live, "planes") || !strcmp(e.live, "weather")) return false;  // these need the private home_map.h
 #endif
   if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
@@ -606,7 +647,8 @@ void loop() {
     int f = timeKnown() ? clockFace(time(nullptr)) : -1;
     if (f != face) {
       face = f;
-      if (!strcmp(screens[current].live, "clock")) draw(false);
+      // Every five minutes. The weather page looks for a new forecast if it's due, and moves on with the hour.
+      if (!strcmp(screens[current].live, "clock") || !strcmp(screens[current].live, "weather")) draw(false);
     }
 #ifdef WATCH_PLANES
     if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
