@@ -6,7 +6,7 @@
 #include "weather_art.h"
 
 const float BREEZY_MPH = 20, WINDY_MPH = 35, GALE_MPH = 50;   // strongest gusts. Below windy, no figures are shown
-const int HOURS = 24, KEPT = 48;              // today and tomorrow
+const int HOURS = 24, KEPT = 50;              // today and tomorrow, and the midnight that ends it
 
 struct Hour { int64_t at; float temp, feels, rain, gust; int16_t code, day; };
 struct Weather { int n; Hour hour[KEPT]; };
