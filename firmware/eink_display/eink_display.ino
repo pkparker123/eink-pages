@@ -18,6 +18,13 @@
 #include "secrets.h"
 #include "certs.h"
 #include "core.h"
+#if __has_include("home_map.h")
+#include "home_map.h"   // private: where home is, and the map around it
+#include <Preferences.h>
+#include "planes.h"
+#include "plane_certs.h"
+#define WATCH_PLANES
+#endif
 
 // ---- settings you might want to change -----------------------------------
 const bool AUTO_CHANGE_AT_START = false;  // change screens without being asked?
@@ -25,6 +32,7 @@ const uint32_t CHANGE_EVERY_MIN = 10;     // how often, when it's on
 const uint32_t REST_AFTER_DIAL_MIN = 60;  // leave it alone after someone uses the dial
 const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
 const int CLEAN_EVERY = 8;                // full flash after this many quick changes
+const uint32_t LOOK_EVERY_SEC = 20;       // look for aircraft (adsb.fi allows up to one look a second)
 
 // ---- wiring on the board -------------------------------------------------
 const int PIN_POWER = 7, PIN_SCK = 12, PIN_MOSI = 11, PIN_CS = 45, PIN_DC = 46, PIN_RST = 47, PIN_BUSY = 48;
@@ -77,7 +85,95 @@ void message(const char* big, const char* small) {
   everDrawn = false;
 }
 
+// Only one part of the software uses the internet at a time.
+SemaphoreHandle_t netLock;
+struct UseNet {
+  UseNet() { xSemaphoreTakeRecursive(netLock, portMAX_DELAY); }
+  ~UseNet() { xSemaphoreGiveRecursive(netLock); }
+};
+
+#ifdef WATCH_PLANES
+// ---- military aircraft ----------------------------------------------------
+// Looking happens in the background, so the dial and clock carry on as normal.
+SemaphoreHandle_t planeLock;
+Watcher watcher(HOME_LAT, HOME_LON);
+Log planeLog;                               // a copy for drawing
+volatile bool planesChanged = false, planesOk = false;
+uint32_t lastLook = 0;
+
+// Kept in the display's own memory, so a power cut doesn't lose the day's list.
+void savePlanes() {
+  Preferences store;
+  if (!store.begin("planes", false)) return;
+  store.putBytes("log", &watcher.log, sizeof(Log));
+  store.end();
+}
+void loadPlanes() {
+  Preferences store;
+  if (!store.begin("planes", true)) return;
+  Log old;
+  if (store.getBytesLength("log") == sizeof(Log) && store.getBytes("log", &old, sizeof(Log)) == sizeof(Log) &&
+      old.count >= 0 && old.count <= MAX_PASSES) watcher.log = old;
+  store.end();
+}
+
+// Returns how many seconds to wait before looking again.
+uint32_t lookForPlanes() {
+  static int failures = 0;
+  time_t now = time(nullptr);
+  if (WiFi.status() != WL_CONNECTED || now < 1766000000) { if (millis() - lastLook > 300000) planesOk = false; return 5; }
+  char day[11];
+  dayName(now, day);
+  if (strcmp(day, watcher.log.day)) {
+    xSemaphoreTake(planeLock, portMAX_DELAY);
+    watcher.startDay(day);
+    xSemaphoreGive(planeLock);
+    planesChanged = true;
+  }
+  // Ask about a wide circle around a rounded-off spot, so the service never learns where home is.
+  char url[96];
+  snprintf(url, sizeof url, "https://opendata.adsb.fi/api/v3/lat/%.1f/lon/%.1f/dist/16", HOME_LAT, HOME_LON);
+  int code = 0, total = -1;
+  bool changed = false;
+  {
+    UseNet hold;
+    WiFiClientSecure net;
+    net.setCACert(PLANE_CERTS);
+    HTTPClient http;
+    http.setTimeout(10000);
+    http.setUserAgent("eink-pages home display");
+    if (http.begin(net, url)) {
+      code = http.GET();
+      if (code == 200) {
+        String text = http.getString();
+        now = time(nullptr);
+        xSemaphoreTake(planeLock, portMAX_DELAY);
+        total = readPlanes(text.c_str(), [&](const Plane& p) {
+          Serial.printf("Planes: %s %s, heading %d\n", p.tail, p.type, p.heading);
+          if (watcher.see(p, now)) changed = true;
+        });
+        xSemaphoreGive(planeLock);
+      }
+      http.end();
+    }
+  }
+  if (changed) { savePlanes(); planesChanged = true; }
+  if (total < 0) {
+    if (failures < 6) failures++;
+    Serial.printf("Planes: answer %d\n", code);
+    if (planesOk && millis() - lastLook > 300000) { planesOk = false; planesChanged = true; }
+    return LOOK_EVERY_SEC << failures;   // ease off: too many failed tries can get us blocked
+  }
+  failures = 0;
+  lastLook = millis();
+  if (!planesOk) { planesOk = true; planesChanged = true; }
+  return LOOK_EVERY_SEC;
+}
+void watchPlanes(void*) { while (true) vTaskDelay(pdMS_TO_TICKS(lookForPlanes() * 1000)); }
+#endif
+
 bool addTides(uint8_t* picture) {
+  UseNet hold;
   // Asked for afresh each time and never saved, as the Admiralty's terms require.
   WiFiClientSecure net;
   net.setCACert(ROOT_CERTS);
@@ -110,6 +206,16 @@ void draw(bool clean) {
   if (!strcmp(s.live, "clock") && facesReady) drawClock(frame, faces, clockFace(time(nullptr)));
   tidesMissing = false;
   if (!strcmp(s.live, "tides")) { tidesMissing = !addTides(frame); lastTides = millis(); }
+#ifdef WATCH_PLANES
+  if (!strcmp(s.live, "planes")) {
+    planesChanged = false;
+    xSemaphoreTake(planeLock, portMAX_DELAY);
+    planeLog = watcher.log;
+    xSemaphoreGive(planeLock);
+    if (strcmp(planeLog.day, today)) planeLog.count = 0;
+    drawPlanes(frame, planeLog, HOME_MAP, planesOk);
+  }
+#endif
   if (everDrawn && !clean && !memcmp(frame, shown, SCREEN_BYTES)) return;
   bool full = clean || !everDrawn || quickChanges >= CLEAN_EVERY;
   display.setFullWindow();
@@ -174,6 +280,9 @@ bool online() {
 bool timeKnown() { return time(nullptr) > 1766000000; }
 
 bool wanted(const Entry& e) {
+#ifndef WATCH_PLANES
+  if (!strcmp(e.live, "planes")) return false;  // needs the private home_map.h
+#endif
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
 }
 
@@ -219,6 +328,7 @@ void useToday() {
 }
 
 bool check() {
+  UseNet hold;
   lastCheck = millis();
   checkAfter = 2 * MINUTE;  // try again soon unless everything works
   if (!online()) return false;
@@ -274,12 +384,20 @@ void setup() {
     while (true) delay(1000);
   }
   message("Getting your pages...", "This takes about half a minute.");
+  netLock = xSemaphoreCreateRecursiveMutex();
+#ifdef WATCH_PLANES
+  planeLock = xSemaphoreCreateMutex();
+  loadPlanes();
+#endif
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   configTzTime("GMT0BST,M3.5.0/1,M10.5.0", "uk.pool.ntp.org", "time.google.com");
   if (check()) draw(true);
   else explain();
   lastChange = millis();
+#ifdef WATCH_PLANES
+  xTaskCreatePinnedToCore(watchPlanes, "planes", 16384, nullptr, 1, nullptr, 0);
+#endif
 }
 
 void moveTo(int n) { current = ((n % screenCount) + screenCount) % screenCount; }
@@ -332,6 +450,9 @@ void loop() {
       face = f;
       if (!strcmp(screens[current].live, "clock")) draw(false);
     }
+#ifdef WATCH_PLANES
+    if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
+#endif
     if (tidesMissing && millis() - lastTides > 10 * MINUTE) draw(false);
     if (autoChange && screenCount > 1 && millis() - lastChange >= changeAfter) {
       moveTo(current + 1);

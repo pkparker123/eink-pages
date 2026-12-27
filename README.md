@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the tides (once they're turned on) and famous birthdays.
+The screens are the clock, the tides (once they're turned on), famous birthdays and military flyovers (once it has `home_map.h`).
 
 ## Turning on the tides
 
@@ -101,6 +101,17 @@ The music page is a design only, and is switched off until ListenBrainz has been
 
 Dates were checked against a 2021 copy of [Wikidata](https://www.wikidata.org), which is free to reuse.
 
+## Military flyovers
+
+The display looks for military aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. Each aircraft is listed once a day, with its tail number, type, heading and the time of its latest pass. "X3" means it has been over three times.
+
+- Home's position and the map around it live in `home_map.h`, next to `secrets.h`. GitHub is told to ignore that file, because it shows where you live. Without it, this screen is left out.
+- The display asks about a wide circle around a rounded-off spot, so adsb.fi isn't told where home is.
+- Many military aircraft don't broadcast their position, so some will be missed.
+- The code is in `planes.h`. `NEAR_KM` sets how close counts, and `LOOK_EVERY_SEC` in `eink_display.ino` sets how often it looks.
+
+The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
+
 ## Lettering
 
-Bangers is used under the SIL Open Font License. A copy is in each page folder.
+Bangers is used under the SIL Open Font License, and DejaVu Sans under its own free licence. A copy is in each page folder.
