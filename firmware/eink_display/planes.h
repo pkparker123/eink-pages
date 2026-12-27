@@ -41,7 +41,7 @@ static const char* niceType(const char* desc, const char* code) {
   static const char* const byName[][2] = {
     {"ATLAS", "ATLAS"}, {"GLOBEMASTER", "GLOBEMASTER"}, {"HERCULES", "HERCULES"}, {"VOYAGER", "VOYAGER"},
     {"MERLIN", "MERLIN"}, {"WILDCAT", "WILDCAT"}, {"APACHE", "APACHE"}, {"CHINOOK", "CHINOOK"}, {"PUMA", "PUMA"},
-    {"TYPHOON", "TYPHOON"}, {"LIGHTNING", "F-35 LIGHTNING"}, {"HAWK T", "HAWK"}, {"POSEIDON", "POSEIDON"},
+    {"TYPHOON", "TYPHOON"}, {"LIGHTNING", "F-35"}, {"HAWK T", "HAWK"}, {"POSEIDON", "POSEIDON"},
     {"OSPREY", "OSPREY"}, {"BLACK HAWK", "BLACK HAWK"}, {"RIVET", "RIVET JOINT"}, {"SHADOW", "SHADOW"},
     {"PHENOM", "PHENOM"}, {"PREFECT", "PREFECT"}, {"TEXAN", "TEXAN"}, {"JUNO", "JUNO"}, {"JUPITER", "JUPITER"},
     {"SPITFIRE", "SPITFIRE"}, {"HURRICANE", "HURRICANE"}, {"LANCASTER", "LANCASTER"}, {"DAKOTA", "DAKOTA"},
@@ -49,7 +49,7 @@ static const char* niceType(const char* desc, const char* code) {
   static const char* const byCode[][2] = {
     {"A400", "ATLAS"}, {"C17", "GLOBEMASTER"}, {"C30J", "HERCULES"}, {"C130", "HERCULES"}, {"EH10", "MERLIN"},
     {"LYNX", "WILDCAT"}, {"A159", "WILDCAT"}, {"H64", "APACHE"}, {"H47", "CHINOOK"}, {"PUMA", "PUMA"},
-    {"AS32", "PUMA"}, {"EUFI", "TYPHOON"}, {"F35", "F-35 LIGHTNING"}, {"HAWK", "HAWK"}, {"P8", "POSEIDON"},
+    {"AS32", "PUMA"}, {"EUFI", "TYPHOON"}, {"F35", "F-35"}, {"HAWK", "HAWK"}, {"P8", "POSEIDON"},
     {"V22", "OSPREY"}, {"H60", "BLACK HAWK"}, {"R135", "RIVET JOINT"}, {"F15", "F-15 EAGLE"}, {"F16", "F-16"},
     {"E50P", "PHENOM"}, {"G12T", "PREFECT"}, {"TEX2", "TEXAN"}, {"EC35", "JUNO"}, {"EC45", "JUPITER"},
     {"B350", "KING AIR"}, {"BE20", "KING AIR"}, {"K35R", "KC-135"}, {"G115", "TUTOR"}, {"FA20", "FALCON 20"}};
@@ -226,7 +226,7 @@ void drawPlanes(uint8_t* b, const Log& log, const uint8_t* map, bool watching) {
   for (int i = (n < ROWS ? n : ROWS) - 1; i >= 0; i--) {
     const Pass& p = log.pass[order[i]];
     float cx = DIAL_X + p.x / NEAR_KM * DIAL_R, cy = DIAL_Y - p.y / NEAR_KM * DIAL_R;
-    if (p.heading < 0) { badge(b, lroundf(cx), lroundf(cy), i + 1, true); continue; }
+    if (p.heading < 0) continue;  // no heading: just its number, below
     float a = p.heading * (float)M_PI / 180, ux = sinf(a), uy = -cosf(a);
     for (float d = 13; d < 34; d += 5) {  // dotted trail behind it
       int tx = lroundf(cx - ux * d), ty = lroundf(cy - uy * d);
@@ -237,10 +237,34 @@ void drawPlanes(uint8_t* b, const Log& log, const uint8_t* map, bool watching) {
     for (int ox = -2; ox <= 2; ox++) for (int oy = -2; oy <= 2; oy++)
       if (ox * ox + oy * oy <= 5) shape(b, PLANE, 18, cx + ox, cy + oy, p.heading, 1, true);
     shape(b, PLANE, 18, cx, cy, p.heading, 1, false);
-    // The number sits beside the wing, on the side nearer the middle of the map.
-    float side = -uy * (DIAL_X - cx) + ux * (DIAL_Y - cy) >= 0 ? 1 : -1;
-    badge(b, lroundf(cx - uy * 19 * side), lroundf(cy + ux * 19 * side), i + 1, true);
   }
+  // Then the numbers, each in the clearest spot beside its aircraft: off the other aircraft,
+  // off the other numbers, off the house and inside the dial.
+  int shown = n < ROWS ? n : ROWS, tagX[ROWS], tagY[ROWS];
+  for (int i = 0; i < shown; i++) {
+    const Pass& p = log.pass[order[i]];
+    float cx = DIAL_X + p.x / NEAR_KM * DIAL_R, cy = DIAL_Y - p.y / NEAR_KM * DIAL_R;
+    float a = (p.heading < 0 ? 0 : p.heading) * (float)M_PI / 180, best = 1e9f;
+    for (int k = 0; k < 7; k++) {
+      static const int TURN[] = {90, -90, 60, -60, 120, -120, 0};
+      float turn = a + TURN[k] * (float)M_PI / 180, x = cx + sinf(turn) * 19, y = cy - cosf(turn) * 19;
+      float cost = k * 0.5f, out = hypotf(x - DIAL_X, y - DIAL_Y) - (DIAL_R - 9);
+      if (out > 0) cost += out * 4;
+      auto avoid = [&](float ox, float oy, float room) {
+        float gap = room - hypotf(x - ox, y - oy);
+        if (gap > 0) cost += gap;
+      };
+      avoid(DIAL_X, DIAL_Y, 14);
+      for (int j = 0; j < shown; j++) {
+        const Pass& q = log.pass[order[j]];
+        if (j != i) avoid(DIAL_X + q.x / NEAR_KM * DIAL_R, DIAL_Y - q.y / NEAR_KM * DIAL_R, 18);
+        if (j < i) avoid(tagX[j], tagY[j], 17);
+      }
+      if (cost < best) { best = cost; tagX[i] = lroundf(x); tagY[i] = lroundf(y); }
+    }
+    if (p.heading < 0) { tagX[i] = lroundf(cx); tagY[i] = lroundf(cy); }
+  }
+  for (int i = shown - 1; i >= 0; i--) badge(b, tagX[i], tagY[i], i + 1, true);
 
   // The list.
   const int L = 214, W = 177, TOP = 50, STEP = 40;
