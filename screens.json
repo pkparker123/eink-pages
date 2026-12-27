@@ -1,4 +1,5 @@
 [
   ["date", "clock"],
-  ["date", "tides"]
+  ["date", "tides"],
+  ["date", "birthdays"]
 ]

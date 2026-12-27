@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-With only one screen, the dial has nothing to turn to. The tides screen is the second.
+The screens are the clock, the tides (once they're turned on) and famous birthdays.
 
 ## Turning on the tides
 
@@ -92,6 +92,14 @@ If the power goes off, the last picture stays on the screen, so the clock will b
 GitHub remakes the pages every six hours and prepares 35 days ahead. It stops doing this after about 60 days without any changes to the repository. If you get an email about it, press **Enable workflow** in the Actions tab.
 
 The music page is a design only, and is switched off until ListenBrainz has been tried.
+
+## Famous birthdays
+
+`pages/birthdays/birthdays.json` holds up to five names for each day, with the year they were born. The first name gets the big star. To change one, edit its line, for example:
+
+`"12-27": [["Timothée Chalamet", 1995], ["Lily Cole", 1987]],`
+
+Dates were checked against a 2021 copy of [Wikidata](https://www.wikidata.org), which is free to reuse.
 
 ## Lettering
 

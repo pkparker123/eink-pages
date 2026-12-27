@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; font-family: Bangers; }
+</style>
+<svg width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <g id="sky"></g>
+  <g id="stars"></g>
+  <g id="names"></g>
+  <g id="title"></g>
+</svg>
+<script>
+const PEOPLE = {{PEOPLE}}, SEED = {{SEED}};
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const add = (p, tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  p.appendChild(e); return e;
+};
+// The same date always gives the same picture, but every day looks a little different.
+let s = SEED * 7919 + 13;
+const rand = () => (s = (s * 48271) % 2147483647) / 2147483647;
+
+function dots(g, pitch, box, shade, fill) {
+  let d = "";
+  const [x0, y0, x1, y1] = box;
+  for (let r = 0, y = y0; y <= y1; y += pitch / 2, r++)
+    for (let x = x0 + (r % 2) * pitch / 2; x <= x1; x += pitch) {
+      const q = Math.max(0, Math.min(1, shade(x, y))) * pitch * .62;
+      if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+    }
+  add(g, "path", { d, fill });
+}
+function flash(cx, cy, rx, ry, points, dip) {
+  let d = "";
+  const turn = rand() * Math.PI / points;
+  for (let i = 0; i < points * 2; i++) {
+    const a = i * Math.PI / points - Math.PI / 2 + turn, k = i % 2 ? dip : .93 + rand() * .12;
+    d += `${i ? "L" : "M"}${(cx + rx * k * Math.cos(a)).toFixed(1)} ${(cy + ry * k * Math.sin(a)).toFixed(1)}`;
+  }
+  return d + "Z";
+}
+// Splits a name over one to three lines, choosing the split that allows the largest letters.
+function layout(name, maxW, maxH, biggest) {
+  const words = name.toUpperCase().split(" "), n = words.length, probe = add($("title"), "text", { "font-size": 100, "letter-spacing": 3 }, "");
+  const wide = t => { probe.textContent = t; return probe.getComputedTextLength(); };
+  let best = { size: 0 };
+  for (let cut = 0; cut < 1 << (n - 1); cut++) {
+    const lines = [words[0]];
+    for (let i = 1; i < n; i++) cut >> (i - 1) & 1 ? lines.push(words[i]) : lines[lines.length - 1] += " " + words[i];
+    if (lines.length > 3) continue;
+    const size = Math.min(biggest, maxW / Math.max(...lines.map(wide)) * 100, maxH / (lines.length * .86));
+    if (size > best.size + .4) best = { size, lines };
+  }
+  probe.remove();
+  return best;
+}
+function star(i, person, [cx, cy, rx, ry, points, dip], dark) {
+  const [name, year] = person, g = add($("stars"), "g", {}), d = flash(cx, cy, rx, ry, points, dip);
+  add(g, "path", { d, transform: "translate(5 5)", fill: "#000", stroke: "#fff", "stroke-width": 2 });
+  add(g, "path", { d, fill: dark ? "#000" : "#fff", stroke: dark ? "#fff" : "#000", "stroke-width": 3.5, "stroke-linejoin": "miter" });
+  if (dark) add(g, "path", { d, fill: "none", stroke: "#000", "stroke-width": 1 });
+  const clip = add(add(g, "clipPath", { id: `c${i}` }), "path", { d }), shade = add(g, "g", { "clip-path": `url(#c${i})` });
+  // Dotted shading hugs the edge, leaving the middle clear for the name.
+  dots(shade, 5, [cx - rx, cy - ry, cx + rx, cy + ry], (x, y) => {
+    const e = Math.hypot((x - cx) / rx, (y - cy) / ry);
+    return y + (x - cx) * .35 > cy ? (e - .66) * 1.5 : 0;
+  }, dark ? "#fff" : "#000");
+  const ink = dark ? "#fff" : "#000", paper = dark ? "#000" : "#fff", yearSize = i ? 17 : 20;
+  const t = layout(name, rx * (i ? 1.2 : 1.24), ry * 1.12 - yearSize * .62, i ? 25 : 38), step = t.size * .86;
+  const tall = t.lines.length * step + yearSize;
+  const tilt = add($("names"), "g", { transform: `rotate(${(rand() * 6 - 3).toFixed(1)} ${cx} ${cy})` });
+  const line = (text, y, size) => add(tilt, "text", { x: cx, y, "font-size": size, "letter-spacing": size * .03, "text-anchor": "middle", fill: ink, stroke: paper, "stroke-width": 3, "stroke-linejoin": "round", "paint-order": "stroke" }, text);
+  t.lines.forEach((text, n) => line(text, cy - tall / 2 + step * (n + .84), t.size));
+  line(year, cy + tall / 2 - 1, yearSize);
+}
+document.fonts.load("40px Bangers").then(() => {
+  // Rays of growing dots behind everything.
+  const spin = rand() * Math.PI, rays = 11;
+  dots($("sky"), 8, [0, 0, 400, 276], (x, y) => {
+    const a = Math.atan2(y - 150, x - 198) + spin + Math.PI;
+    return Math.floor(a / Math.PI * rays) % 2 ? .25 + Math.hypot(x - 198, y - 150) / 420 : 0;
+  }, "#000");
+  const spots = [
+    [200, 156, 104, 66, 15, .8],
+    [74, 92, 82, 53, 12, .78], [321, 92, 82, 53, 13, .78],
+    [76, 218, 82, 53, 13, .78], [320, 218, 82, 53, 12, .78],
+  ];
+  // The outer stars go down first, so the top name sits in front.
+  const darkOnLeft = SEED % 2;
+  [1, 2, 3, 4, 0].filter(i => PEOPLE[i]).forEach(i => star(i, PEOPLE[i], spots[i], i && (i === 1 || i === 4) == darkOnLeft));
+  // Banner
+  const g = add($("title"), "g", { transform: "rotate(-1.5 198 22)" });
+  add(g, "path", { d: "M25 11h362l-9 34h-362z", fill: "#000", stroke: "#fff", "stroke-width": 2 });
+  add(g, "path", { d: "M20 6h362l-9 34h-362z", fill: "#fff", stroke: "#000", "stroke-width": 3.5 });
+  add(g, "text", { x: 197, y: 34, "font-size": 31, "letter-spacing": 2.2, "text-anchor": "middle" }, "Born on this day!");
+  document.body.dataset.ready = "1";
+});
+</script>
