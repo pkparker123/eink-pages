@@ -42,8 +42,9 @@ def choose_screens():
     for s in out:
         if [on[n]["size"] for n in s] not in (["wide"], ["half", "half"]):
             sys.exit(f"Screen {s} must be one wide page or two half pages")
-        if on[s[0]].get("live"):
-            sys.exit(f"Screen {s}: {s[0]} can only go on the right-hand side")
+        left, right = on[s[0]].get("live", ""), on[s[-1]].get("live", "")
+        if len(s) == 2 and left and not (left.startswith("wx") and right.startswith("wx")):
+            sys.exit(f"Screen {s}: {s[0]} can only go on the right-hand side. The two weather pages can also go side by side.")
     if not out:
         sys.exit("No screens to show. Check screens.json and that pages are switched on.")
     return out
@@ -93,9 +94,8 @@ def main():
             halves = {}
             for s in screens:
                 screen = Image.new("1", (792, 272), 1)
-                x, live = 0, "-"
+                x, live = 0, "+".join(config(n)["live"] for n in s if config(n).get("live")) or "-"
                 for n in s:
-                    live = config(n).get("live", live)
                     if n != "clock":  # the display adds the clock itself
                         if n not in halves:
                             halves[n] = safe_render(browser, n, now)

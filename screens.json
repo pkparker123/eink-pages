@@ -1,6 +1,6 @@
 [
   ["date", "clock"],
-  ["date", "weather"],
+  ["weather-today", "weather-tomorrow"],
   ["date", "tides"],
   ["date", "birthdays"],
   ["date", "planes"],

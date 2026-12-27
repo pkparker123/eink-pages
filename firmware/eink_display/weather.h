@@ -1,4 +1,4 @@
-// Reads Open-Meteo's forecast and draws today, from midnight to midnight, on the right half of a screen.
+// Reads Open-Meteo's forecast and draws a day of it, today or tomorrow, on half of a screen.
 // Plain C++, so it runs the same on the display and in the desktop test.
 #pragma once
 #include "music.h"          // for its lettering and its way of reading JSON
@@ -6,7 +6,7 @@
 #include "weather_art.h"
 
 const float BREEZY_MPH = 20, WINDY_MPH = 35, GALE_MPH = 50;   // strongest gusts. Below windy, no figures are shown
-const int HOURS = 24, KEPT = 50;              // today and tomorrow, and the midnight that ends it
+const int HOURS = 24, KEPT = 73;              // three days, so tomorrow is still there if a new forecast is late
 
 struct Hour { int64_t at; float temp, feels, rain, gust; int16_t code, day; };
 struct Weather { int n; Hour hour[KEPT]; };
@@ -101,10 +101,24 @@ static const char* nameFor(int code, bool day) {
   return "";
 }
 
+// One code to sum up a day: whatever is most common in daylight, or the usual kind of wet weather
+// if it's wet for three hours or more. Thunder always counts.
+static int codeFor(const Hour* h) {
+  int wet = 0, best = 3, most = 0;
+  for (int i = 0; i < HOURS; i++) if (h[i].day) { if (h[i].code >= 95) return h[i].code; wet += h[i].code > 50; }
+  for (int i = 0; i < HOURS; i++) {
+    if (!h[i].day || (wet >= 3) != (h[i].code > 50)) continue;
+    int n = 0;
+    for (int k = 0; k < HOURS; k++) n += h[k].day && h[k].code == h[i].code;
+    if (n > most || (n == most && h[i].code > best)) { most = n; best = h[i].code; }
+  }
+  return best;
+}
+
 // ---- drawing -------------------------------------------------------------------
 static void symbol(uint8_t* b, Symbol s, int x, int y, bool big) {
-  int size = big ? 58 : 24, row = (size + 7) / 8;
-  const uint8_t* ink = (big ? SYMBOLS_58 : SYMBOLS_24) + s * 2 * row * size, *solid = ink + row * size;
+  int size = big ? 44 : 24, row = (size + 7) / 8;
+  const uint8_t* ink = (big ? SYMBOLS_44 : SYMBOLS_24) + s * 2 * row * size, *solid = ink + row * size;
   for (int j = 0; j < size; j++) for (int i = 0; i < size; i++) {
     int m = 128 >> (i % 8), at = j * row + i / 8;
     if (ink[at] & m) px(b, x + i, y + j, false);
@@ -161,23 +175,29 @@ static void drop(uint8_t* b, int cx, int y, bool white) {
   }
 }
 
-// "now" picks the day and the hour. "place" may be empty.
-void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
-  box(b, 1, 0, HALF_W - 1, SCREEN_H, true);
-  int first = -1, current = 0;                                  // find today's midnight, and this hour
-  for (int i = 0; i + HOURS < w.n; i++) {
+// Draws one day on one half of the screen. "place" may be empty.
+static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, bool onRight, const char* place) {
+  halfAt = onRight ? HALF_X : 0;
+  box(b, 0, 0, HALF_W, SCREEN_H, true);
+  int first = -1;                                               // find the right midnight
+  for (int i = 0; i < w.n; i++) {
     time_t when = (time_t)w.hour[i].at;
-    if (localtime(&when)->tm_hour == 0 && when <= now && now < when + HOURS * 3600) first = i;
+    if (localtime(&when)->tm_hour) continue;
+    if (when <= now) first = i;
+    else { if (first >= 0 && tomorrow_) first = i; break; }     // the first midnight after now
   }
+  if (first >= 0 && (first + HOURS >= w.n || (!tomorrow_ && now >= w.hour[first].at + 25 * 3600))) first = -1;
+  box(b, 0, 0, HALF_W, 25, false);
+  int x = 6 + songText(b, tomorrow_ ? "Tomorrow" : "Today", 4, 6, -2, true) + 8;
   if (first < 0) {                                              // no forecast, or a very old one
-    symbol(b, SYM_SUN_CLOUD, 169, 40, true);
+    symbol(b, SYM_SUN_CLOUD, 176, 54, true);
     fitText(b, "No forecast yet", 26, 110, 344, 60, 1, 44, 25, false);
     fitText(b, "I'll keep trying", 26, 170, 344, 40, 1, 21, 18, false);
     return;
   }
   const Hour* h = w.hour + first;                               // h[0] is midnight, h[24] the next midnight
-  current = (int)((now - h[0].at) / 3600);
-  const Hour& c = h[current];
+  int current = tomorrow_ ? -1 : (int)((now - h[0].at) / 3600);
+  if (current >= HOURS) current = HOURS - 1;                    // the long day when the clocks go back
   float low = 99, high = -99, rain = 0, most = 0, gust = 0;
   for (int i = 0; i <= HOURS; i++) {
     low = fminf(low, h[i].temp); high = fmaxf(high, h[i].temp); gust = fmaxf(gust, h[i].gust);
@@ -186,30 +206,38 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   char s[48];
   auto inC = [&](float t) { snprintf(s, sizeof s, "%ld\u00b0", lroundf(t)); return s; };
 
-  // Top: now, and the day in numbers.
-  symbol(b, symbolFor(c.code, c.day), 4, 3, true);
-  int x = 66;
-  x += songText(b, inC(c.temp), 0, x, 1, false) + 8;
-  fitText(b, nameFor(c.code, c.day), x, 4, 290 - x, 26, 1, 30, 18, false);
-  snprintf(s, sizeof s, "Feels %ld\u00b0", lroundf(c.feels));
-  int middle = x + (290 - x) / 2;
-  songText(b, s, 6, middle - songText(b, s, 6, 0, 0, false, true) / 2, 26, false);
-  snprintf(s, sizeof s, "High %ld\u00b0 Low %ld\u00b0", lroundf(high), lroundf(low));
-  songText(b, s, 6, middle - songText(b, s, 6, 0, 0, false, true) / 2, 44, false);
-  box(b, 296, 0, 100, 65, false);
-  if (*place) songText(b, place, 5, 346 - songText(b, place, 5, 0, 0, false, true) / 2, 0, true);
-  drop(b, 311, 25, true);
-  snprintf(s, sizeof s, rain >= 9.95f ? "%.0f mm" : "%.1f mm", rain);
-  songText(b, s, 6, 326, 22, true);
-  swirl(b, 311, 48, true);
+  // Along the top: which day it is, its rain and its strongest wind.
+  static const char* const DAYS_[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  time_t noon = (time_t)h[12].at;
+  struct tm date = *localtime(&noon);
+  snprintf(s, sizeof s, "%s %d", DAYS_[date.tm_wday % 7], date.tm_mday);
+  x += songText(b, s, 6, x, 2, true) + 10;
   if (gust >= WINDY_MPH) snprintf(s, sizeof s, "%ld mph", lroundf(gust));
   else snprintf(s, sizeof s, gust >= BREEZY_MPH ? "Breezy" : "Light");
-  songText(b, s, 6, 326, 43, true);
+  int right = 390 - songText(b, s, 6, 0, 0, false, true);
+  songText(b, s, 6, right, 2, true);
+  swirl(b, right - 13, 8, true);
+  snprintf(s, sizeof s, rain >= 9.95f ? "%.0f mm" : "%.1f mm", rain);
+  right -= 32 + songText(b, s, 6, 0, 0, false, true);
+  songText(b, s, 6, right, 2, true);
+  drop(b, right - 9, 6, true);
+  if (*place && x + songText(b, place, 6, 0, 0, false, true) + 30 < right) songText(b, place, 6, x, 2, true);
+
+  // Then today as it is now, or tomorrow summed up.
+  int code = tomorrow_ ? codeFor(h) : h[current].code;
+  bool day = tomorrow_ || h[current].day;
+  symbol(b, symbolFor(code, day), 6, 26, true);
+  x = 56;
+  x += songText(b, inC(tomorrow_ ? high : h[current].temp), 1, x, 23, false) + 8;
+  fitText(b, nameFor(code, day), x, 27, 390 - x, 24, 1, 25, 18, false);
+  if (tomorrow_) snprintf(s, sizeof s, "High %ld\u00b0 Low %ld\u00b0", lroundf(high), lroundf(low));
+  else snprintf(s, sizeof s, "Feels %ld\u00b0  High %ld\u00b0 Low %ld\u00b0", lroundf(h[current].feels), lroundf(high), lroundf(low));
+  songText(b, s, 6, x + (390 - x - songText(b, s, 6, 0, 0, false, true)) / 2, 48, false);
 
   // The chart. Night hours are shaded with fine dots.
-  const int TOP = 66, X0 = 10, X1 = 386, T_HIGH = 116, T_LOW = 163, R_BASE = 226, R_TOP = 183, W_TOP = 230, RULER = 251;
+  const int TOP = 72, X0 = 10, X1 = 386, T_HIGH = 121, T_LOW = 165, R_BASE = 226, R_TOP = 183, W_TOP = 230, RULER = 251;
   auto at = [&](float i) { return X0 + (X1 - X0) * i / HOURS; };
-  box(b, 1, TOP - 2, HALF_W, 2, false);
+  box(b, 0, TOP - 2, HALF_W, 2, false);
   for (int px_ = X0; px_ <= X1; px_++) {
     int i = (int)((px_ - X0) * HOURS / (float)(X1 - X0));
     if (!h[i > 23 ? 23 : i].day) for (int y = TOP + 1; y < R_BASE; y++) if (y % 4 == 0 && (px_ + (y % 8 ? 2 : 0)) % 4 == 0) px(b, px_, y, false);
@@ -231,7 +259,7 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
     note(b, s, (int)fminf(X1 - 20, fmaxf(X0 + 20, at(i - .5f))), R_BASE - (int)lroundf(v / scale * (R_BASE - R_TOP)) - 15, false, true);
     last = i;
   }
-  if (rain < .1f) note(b, "NO RAIN TODAY", (X0 + X1) / 2, 206, false, true);
+  if (rain < .1f) note(b, tomorrow_ ? "NO RAIN TOMORROW" : "NO RAIN TODAY", (X0 + X1) / 2, 206, false, true);
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
@@ -308,4 +336,16 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
     if (i == current) box(b, from - 2, RULER + 6, wide + 4, 15, false);
     slim(b, hour, from, RULER + 9, i == current);
   }
+}
+// Today and tomorrow are separate pages. A screen's tag says which goes where: "wx0" is today and "wx1"
+// is tomorrow, on the right-hand side, and "wx0+wx1" also puts a page on the left.
+static bool isWeather(const char* tag) { return !strncmp(tag, "wx", 2); }
+void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* tag, const char* place) {
+  if (tag[2] && tag[3] == '+') {
+    drawDay(b, w, now, tag[2] == '1', false, place);
+    tag += 4;
+  }
+  if (isWeather(tag)) drawDay(b, w, now, tag[2] == '1', true, place);
+  halfAt = HALF_X;
+  for (int y = 0; y < SCREEN_H; y++) px(b, 0, y, y < 25), px(b, 1, y, y < 25);   // a line between the two halves
 }

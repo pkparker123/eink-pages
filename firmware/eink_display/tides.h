@@ -47,9 +47,10 @@ int readTides(const char* json, time_t now, Tide* out) {
 }
 
 // ---- drawing: 1 bit per pixel, 1 = white ---------------------------------
+static int halfAt = HALF_X;  // drawing goes on the right half, unless this is set to 0 for the left
 static void px(uint8_t* b, int x, int y, bool white) {
   if (x < 0 || x >= HALF_W || y < 0 || y >= SCREEN_H) return;
-  x += HALF_X; uint8_t& v = b[y * (SCREEN_W / 8) + x / 8], m = 128 >> (x % 8);
+  x += halfAt; uint8_t& v = b[y * (SCREEN_W / 8) + x / 8], m = 128 >> (x % 8);
   if (white) v |= m; else v &= ~m;
 }
 static void box(uint8_t* b, int x, int y, int w, int h, bool white) {

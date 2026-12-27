@@ -33,7 +33,7 @@ ICONS = {
     "SLEET": HIGH + drops((34, 72), 18) + flakes(((52, 72),)), "SNOW": HIGH + flakes(((30, 70), (52, 80), (74, 70))),
     "THUNDER": f'<g transform="translate(0 -13)">{CLOUD.replace("#fff", "#000")}</g><path d="M56 52L36 74H50L42 96L68 68H54L64 52Z" fill="#fff" stroke="#000" stroke-width="5" stroke-linejoin="round"/>',
 }
-SIZES = (24, 58)
+SIZES = (24, 44)
 out = ["// Made by make_weather_art.py.", "#pragma once", "#include <stdint.h>",
        "enum Symbol { " + ", ".join(f"SYM_{n}" for n in ICONS) + " };",
        "// For each symbol: the black dots, then the dots to clear to white first."]
@@ -51,8 +51,8 @@ with sync_playwright() as p:
             r, g, _ = shots[1].split()
             solid = ImageChops.subtract(r, g).point(lambda v: 255 * (v < 128)).convert("1")
             data += [ink.tobytes(), solid.tobytes()]
-            sheet.paste(255, (i * 62, 0 if size == 58 else 62), solid.convert("L"))
-            sheet.paste(0, (i * 62, 0 if size == 58 else 62), ink.convert("L"))
+            sheet.paste(255, (i * 62, 0 if size == 44 else 62), solid.convert("L"))
+            sheet.paste(0, (i * 62, 0 if size == 44 else 62), ink.convert("L"))
         out.append(f"static const uint8_t SYMBOLS_{size}[] = {{{','.join(str(v) for d in data for v in d)}}};")
 open("firmware/eink_display/weather_art.h", "w").write("\n".join(out) + "\n")
 sheet.resize((sheet.width * 2, sheet.height * 2), 0).save("/tmp/icons.png")

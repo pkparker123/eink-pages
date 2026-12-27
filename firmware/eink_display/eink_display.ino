@@ -339,7 +339,7 @@ void getWeather() {
   snprintf(url, sizeof url,
            "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&hourly=temperature_2m,apparent_temperature,"
            "precipitation,weather_code,wind_gusts_10m,is_day&models=ukmo_seamless&wind_speed_unit=mph&timeformat=unixtime"
-           "&timezone=Europe%%2FLondon&forecast_days=3", HOME_LAT, HOME_LON);
+           "&timezone=Europe%%2FLondon&forecast_days=4", HOME_LAT, HOME_LON);
   int code = 0;
   bool good = false;
   if (http.begin(net, url)) {
@@ -396,9 +396,9 @@ void draw(bool clean) {
     if (strcmp(planeLog.day, today)) planeLog.count = 0;
     drawPlanes(frame, planeLog, HOME_MAP, planesOk);
   }
-  if (!strcmp(s.live, "weather")) {
+  if (isWeather(s.live)) {
     getWeather();
-    drawWeather(frame, weather, time(nullptr), HOME_NAME);
+    drawWeather(frame, weather, time(nullptr), s.live, HOME_NAME);
   }
 #endif
   musicShowing = !strcmp(s.live, "music");
@@ -477,7 +477,7 @@ bool timeKnown() { return time(nullptr) > 1766000000; }
 
 bool wanted(const Entry& e) {
 #ifndef WATCH_PLANES
-  if (!strcmp(e.live, "planes") || !strcmp(e.live, "weather")) return false;  // these need the private home_map.h
+  if (!strcmp(e.live, "planes") || isWeather(e.live)) return false;  // these need the private home_map.h
 #endif
   if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
@@ -648,7 +648,7 @@ void loop() {
     if (f != face) {
       face = f;
       // Every five minutes. The weather page looks for a new forecast if it's due, and moves on with the hour.
-      if (!strcmp(screens[current].live, "clock") || !strcmp(screens[current].live, "weather")) draw(false);
+      if (!strcmp(screens[current].live, "clock") || isWeather(screens[current].live)) draw(false);
     }
 #ifdef WATCH_PLANES
     if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
