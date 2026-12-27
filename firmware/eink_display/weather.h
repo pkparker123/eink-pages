@@ -199,9 +199,9 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   int current = tomorrow_ ? -1 : (int)((now - h[0].at) / 3600);
   if (current >= HOURS) current = HOURS - 1;                    // the long day when the clocks go back
   float low = 99, high = -99, rain = 0, most = 0, gust = 0;
-  for (int i = 0; i <= HOURS; i++) {
+  for (int i = 0; i < HOURS; i++) {                             // h[24] belongs to the next day, except for its rain
     low = fminf(low, h[i].temp); high = fmaxf(high, h[i].temp); gust = fmaxf(gust, h[i].gust);
-    if (i) { rain += h[i].rain; most = fmaxf(most, h[i].rain); }   // each total is for the hour just gone
+    rain += h[i + 1].rain; most = fmaxf(most, h[i + 1].rain);   // each total is for the hour just gone
   }
   char s[48];
   auto inC = [&](float t) { snprintf(s, sizeof s, "%ld\u00b0", lroundf(t)); return s; };
@@ -263,7 +263,7 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
-  float mid = (high + low) / 2, span = fmaxf(high - low, 5);
+  float top_ = fmaxf(high, h[HOURS].temp), bottom = fminf(low, h[HOURS].temp), mid = (top_ + bottom) / 2, span = fmaxf(top_ - bottom, 5);
   auto level = [&](float t) { return (T_HIGH + T_LOW) / 2.0f - (t - mid) / span * (T_LOW - T_HIGH); };
   auto smooth = [&](float i) {                                  // a gentle average, then a curve through it
     auto p = [&](int k) { k = k < 0 ? 0 : k > HOURS ? HOURS : k; return h[k].temp; };
