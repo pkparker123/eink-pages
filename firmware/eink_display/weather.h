@@ -1,4 +1,4 @@
-// Reads Open-Meteo's forecast and draws the next 24 hours on the right half of a screen.
+// Reads Open-Meteo's forecast and draws today, from midnight to midnight, on the right half of a screen.
 // Plain C++, so it runs the same on the display and in the desktop test.
 #pragma once
 #include "music.h"          // for its lettering and its way of reading JSON
@@ -6,7 +6,7 @@
 #include "weather_art.h"
 
 const float BREEZY_MPH = 20, WINDY_MPH = 35, GALE_MPH = 50;   // strongest gusts. Below windy, no figures are shown
-const int HOURS = 24, KEPT = 36;              // spare hours, in case the next forecast is late
+const int HOURS = 24, KEPT = 48;              // today and tomorrow
 
 struct Hour { int64_t at; float temp, feels, rain, gust; int16_t code, day; };
 struct Weather { int n; Hour hour[KEPT]; };
@@ -132,6 +132,28 @@ static void swirl(uint8_t* b, int cx, int y, bool white) {   // three gusts of w
                                       "xxxxxxxxxxxxxx..", "................", "..xxxxxxxxx.....", "...........x....", ".........xx....."};
   for (int j = 0; j < 9; j++) for (int i = 0; i < 16; i++) if (ROWS_[j][i] == 'x') px(b, cx - 8 + i, y + j, white);
 }
+// Slim numbers for the ruler, drawn dot by dot so that all 25 fit and stay crisp.
+static int slim(uint8_t* b, int number, int x, int y, bool white, bool measure = false) {
+  static const char* const DOTS[10][9] = {
+    {".xxx.", "xx.xx", "xx.xx", "xx.xx", "xx.xx", "xx.xx", "xx.xx", "xx.xx", ".xxx."},
+    {".xx", "xxx", ".xx", ".xx", ".xx", ".xx", ".xx", ".xx", ".xx"},
+    {".xxx.", "xx.xx", "...xx", "...xx", "..xx.", ".xx..", "xx...", "xx...", "xxxxx"},
+    {".xxx.", "xx.xx", "...xx", "...xx", ".xxx.", "...xx", "...xx", "xx.xx", ".xxx."},
+    {"...xx", "..xxx", "..xxx", ".x.xx", ".x.xx", "x..xx", "xxxxx", "...xx", "...xx"},
+    {"xxxxx", "xx...", "xx...", "xxxx.", "xx.xx", "...xx", "...xx", "xx.xx", ".xxx."},
+    {".xxx.", "xx.xx", "xx...", "xx...", "xxxx.", "xx.xx", "xx.xx", "xx.xx", ".xxx."},
+    {"xxxxx", "...xx", "...xx", "..xx.", "..xx.", "..xx.", ".xx..", ".xx..", ".xx.."},
+    {".xxx.", "xx.xx", "xx.xx", "xx.xx", ".xxx.", "xx.xx", "xx.xx", "xx.xx", ".xxx."},
+    {".xxx.", "xx.xx", "xx.xx", "xx.xx", ".xxxx", "...xx", "...xx", "xx.xx", ".xxx."}};
+  int from = x;
+  for (int part = number > 9 ? number / 10 : number, left = number > 9; ; part = number % 10, left = 0) {
+    int wide = strlen(DOTS[part][0]);
+    if (!measure) for (int j = 0; j < 9; j++) for (int i = 0; i < wide; i++) if (DOTS[part][j][i] == 'x') px(b, x + i, y + j, white);
+    x += wide + 1;
+    if (!left) break;
+  }
+  return x - from - 1;
+}
 static void drop(uint8_t* b, int cx, int y, bool white) {
   for (int j = 0; j < 13; j++) for (int i = -5; i <= 5; i++) {
     float half = j < 7 ? j * .62f : sqrtf(fmaxf(0, 20 - (j - 8) * (j - 8)));
@@ -139,18 +161,23 @@ static void drop(uint8_t* b, int cx, int y, bool white) {
   }
 }
 
-// "now" picks the first hour shown. "place" may be empty.
+// "now" picks the day and the hour. "place" may be empty.
 void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   box(b, 1, 0, HALF_W - 1, SCREEN_H, true);
-  int first = 0;
-  while (first < w.n && w.hour[first].at + 3600 <= now) first++;
-  if (first + HOURS >= w.n) {                                   // no forecast, or a very old one
+  int first = -1, current = 0;                                  // find today's midnight, and this hour
+  for (int i = 0; i + HOURS < w.n; i++) {
+    time_t when = (time_t)w.hour[i].at;
+    if (localtime(&when)->tm_hour == 0 && when <= now && now < when + HOURS * 3600) first = i;
+  }
+  if (first < 0) {                                              // no forecast, or a very old one
     symbol(b, SYM_SUN_CLOUD, 169, 40, true);
     fitText(b, "No forecast yet", 26, 110, 344, 60, 1, 44, 25, false);
     fitText(b, "I'll keep trying", 26, 170, 344, 40, 1, 21, 18, false);
     return;
   }
-  const Hour* h = w.hour + first;                               // h[0] is this hour, h[24] this time tomorrow
+  const Hour* h = w.hour + first;                               // h[0] is midnight, h[24] the next midnight
+  current = (int)((now - h[0].at) / 3600);
+  const Hour& c = h[current];
   float low = 99, high = -99, rain = 0, most = 0, gust = 0;
   for (int i = 0; i <= HOURS; i++) {
     low = fminf(low, h[i].temp); high = fmaxf(high, h[i].temp); gust = fmaxf(gust, h[i].gust);
@@ -160,11 +187,11 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   auto inC = [&](float t) { snprintf(s, sizeof s, "%ld\u00b0", lroundf(t)); return s; };
 
   // Top: now, and the day in numbers.
-  symbol(b, symbolFor(h[0].code, h[0].day), 4, 3, true);
+  symbol(b, symbolFor(c.code, c.day), 4, 3, true);
   int x = 66;
-  x += songText(b, inC(h[0].temp), 0, x, 1, false) + 8;
-  fitText(b, nameFor(h[0].code, h[0].day), x, 4, 290 - x, 26, 1, 30, 18, false);
-  snprintf(s, sizeof s, "Feels %ld\u00b0", lroundf(h[0].feels));
+  x += songText(b, inC(c.temp), 0, x, 1, false) + 8;
+  fitText(b, nameFor(c.code, c.day), x, 4, 290 - x, 26, 1, 30, 18, false);
+  snprintf(s, sizeof s, "Feels %ld\u00b0", lroundf(c.feels));
   int middle = x + (290 - x) / 2;
   songText(b, s, 6, middle - songText(b, s, 6, 0, 0, false, true) / 2, 26, false);
   snprintf(s, sizeof s, "High %ld\u00b0 Low %ld\u00b0", lroundf(high), lroundf(low));
@@ -180,17 +207,12 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   songText(b, s, 6, 326, 43, true);
 
   // The chart. Night hours are shaded with fine dots.
-  const int TOP = 66, X0 = 11, X1 = 385, T_HIGH = 116, T_LOW = 163, R_BASE = 226, R_TOP = 183, W_TOP = 230, RULER = 251, FOOT = 257;
+  const int TOP = 66, X0 = 10, X1 = 386, T_HIGH = 116, T_LOW = 163, R_BASE = 226, R_TOP = 183, W_TOP = 230, RULER = 251;
   auto at = [&](float i) { return X0 + (X1 - X0) * i / HOURS; };
   box(b, 1, TOP - 2, HALF_W, 2, false);
   for (int px_ = X0; px_ <= X1; px_++) {
     int i = (int)((px_ - X0) * HOURS / (float)(X1 - X0));
     if (!h[i > 23 ? 23 : i].day) for (int y = TOP + 1; y < R_BASE; y++) if (y % 4 == 0 && (px_ + (y % 8 ? 2 : 0)) % 4 == 0) px(b, px_, y, false);
-  }
-
-  for (int i = 1; i < HOURS; i++) {                             // a dashed line at midnight
-    time_t when = (time_t)h[i].at;
-    if (localtime(&when)->tm_hour == 0) for (int y = TOP + 29; y < R_BASE; y++) if (y % 6 < 3) px(b, lroundf(at(i)), y, false);
   }
 
   // Rain, as bars that fill the hour they fall in.
@@ -209,7 +231,7 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
     note(b, s, (int)fminf(X1 - 20, fmaxf(X0 + 20, at(i - .5f))), R_BASE - (int)lroundf(v / scale * (R_BASE - R_TOP)) - 15, false, true);
     last = i;
   }
-  if (rain < .1f) note(b, "NO RAIN EXPECTED", (X0 + X1) / 2, 206, false, true);
+  if (rain < .1f) note(b, "NO RAIN TODAY", (X0 + X1) / 2, 206, false, true);
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
@@ -276,21 +298,14 @@ void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* place) {
   }
   if (!any) note(b, "NO STRONG WIND", (X0 + X1) / 2, W_TOP + 2, false, false);
 
-  // The time: a mark for every hour, longer every third hour, with the day's name at midnight.
+  // The time: a mark for every hour, with its number underneath. This hour's is in a black box.
   box(b, X0, RULER, X1 - X0 + 1, 2, false);
   for (int i = 0; i <= HOURS; i++) {
     time_t when = (time_t)h[i].at;
-    struct tm t = *localtime(&when);
-    int cx = lroundf(at(i)), hour = t.tm_hour % 24;
-    bool named = hour % 3 == 0;
-    box(b, cx - (named ? 1 : 0), RULER, named ? 3 : 1, named ? 7 : 5, false);
-    if (!i) { note(b, "NOW", X0 + noteWidth("NOW") / 2 - 6, FOOT + 1, false, false); continue; }
-    if (!named || cx < X0 + 46 || cx > HALF_W - 19) continue;
-    if (hour) { snprintf(s, sizeof s, "%02d:00", hour); note(b, s, cx, FOOT + 1, false, false); }
-    else {
-      static const char* const DAYS_[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-      box(b, cx - 18, FOOT, 37, 15, false);
-      note(b, DAYS_[t.tm_wday % 7], cx, FOOT + 1, true, false);
-    }
+    int cx = lroundf(at(i)), hour = i == HOURS ? 24 : localtime(&when)->tm_hour;
+    box(b, cx, RULER, 1, 6, false);
+    int wide = slim(b, hour, 0, 0, false, true), from = cx - wide / 2;
+    if (i == current) box(b, from - 2, RULER + 6, wide + 4, 15, false);
+    slim(b, hour, from, RULER + 9, i == current);
   }
 }

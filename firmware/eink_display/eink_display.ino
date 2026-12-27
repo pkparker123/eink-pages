@@ -339,7 +339,7 @@ void getWeather() {
   snprintf(url, sizeof url,
            "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&hourly=temperature_2m,apparent_temperature,"
            "precipitation,weather_code,wind_gusts_10m,is_day&models=ukmo_seamless&wind_speed_unit=mph&timeformat=unixtime"
-           "&timezone=Europe%%2FLondon&forecast_hours=36", HOME_LAT, HOME_LON);
+           "&timezone=Europe%%2FLondon&forecast_days=2", HOME_LAT, HOME_LON);
   int code = 0;
   bool good = false;
   if (http.begin(net, url)) {
