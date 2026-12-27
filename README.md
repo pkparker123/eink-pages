@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) and Spotify (once you've signed in).
+The screens are the clock, the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in) and the next cycling races.
 
 ## Turning on the tides
 
@@ -121,6 +121,13 @@ The display looks for military aircraft within 5 km of home every 20 seconds, us
 - The code is in `planes.h`. `NEAR_KM` sets how close counts, and `LOOK_EVERY_SEC` in `eink_display.ino` sets how often it looks.
 
 The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
+
+## WorldTour cycling
+
+This page lists the next six days of racing in the men's UCI WorldTour. Each stage of a longer race counts as one.
+
+- Each time GitHub makes the pages, `pages/racing/update.py` reads the calendar and any published stages from [Wikipedia](https://en.wikipedia.org/wiki/2027_UCI_World_Tour) (CC BY-SA 4.0). Until a route is there, the page says "route to come".
+- If Wikipedia can't be reached, or its answer looks wrong, the copy in `races.json` is used. You can add stages there by hand too: that's where the 2027 Tour Down Under's came from, using its [official site](https://tourdownunder.com.au/race/mens/stages).
 
 ## Lettering
 

@@ -1,0 +1,288 @@
+{
+ "credit": "Dates and stages from Wikipedia (CC BY-SA 4.0). Tour Down Under 2027 stages from tourdownunder.com.au.",
+ "races": [
+  {
+   "name": "Tour Down Under",
+   "country": "AUS",
+   "from": "2027-01-19",
+   "to": "2027-01-24",
+   "article": "2027 Tour Down Under",
+   "stages": [
+    { "date": "2027-01-19", "stage": "1", "start": "Henley Beach", "finish": "Gumeracha", "km": 165, "type": "" },
+    { "date": "2027-01-20", "stage": "2", "start": "Angaston", "finish": "Angaston", "km": 146, "type": "" },
+    { "date": "2027-01-21", "stage": "3", "start": "Lobethal", "finish": "Campbelltown", "km": 166, "type": "" },
+    { "date": "2027-01-22", "stage": "4", "start": "Glenelg", "finish": "Victor Harbor", "km": 145, "type": "" },
+    { "date": "2027-01-23", "stage": "5", "start": "Christies Beach", "finish": "Willunga Hill", "km": 116, "type": "" },
+    { "date": "2027-01-24", "stage": "6", "start": "Norwood", "finish": "Stirling", "km": 136, "type": "" }
+   ]
+  },
+  {
+   "name": "Cadel Evans Great Ocean Road Race",
+   "country": "AUS",
+   "from": "2027-01-31",
+   "to": "2027-01-31",
+   "article": "2027 Cadel Evans Great Ocean Road Race"
+  },
+  {
+   "name": "UAE Tour",
+   "country": "UAE",
+   "from": "2027-02-15",
+   "to": "2027-02-21",
+   "article": "2027 UAE Tour"
+  },
+  {
+   "name": "Omloop Het Nieuwsblad",
+   "country": "BEL",
+   "from": "2027-02-27",
+   "to": "2027-02-27",
+   "article": "2027 Omloop Het Nieuwsblad"
+  },
+  {
+   "name": "Strade Bianche",
+   "country": "ITA",
+   "from": "2027-03-06",
+   "to": "2027-03-06",
+   "article": "2027 Strade Bianche"
+  },
+  {
+   "name": "Paris–Nice",
+   "country": "FRA",
+   "from": "2027-03-07",
+   "to": "2027-03-14",
+   "article": "2027 Paris–Nice"
+  },
+  {
+   "name": "Tirreno–Adriatico",
+   "country": "ITA",
+   "from": "2027-03-08",
+   "to": "2027-03-14",
+   "article": "2027 Tirreno–Adriatico"
+  },
+  {
+   "name": "Milan–San Remo",
+   "country": "ITA",
+   "from": "2027-03-20",
+   "to": "2027-03-20",
+   "article": "2027 Milan–San Remo"
+  },
+  {
+   "name": "Volta a Catalunya",
+   "country": "ESP",
+   "from": "2027-03-22",
+   "to": "2027-03-28",
+   "article": "2027 Volta a Catalunya"
+  },
+  {
+   "name": "Classic Brugge–De Panne",
+   "country": "BEL",
+   "from": "2027-03-24",
+   "to": "2027-03-24",
+   "article": "2027 Classic Brugge–De Panne"
+  },
+  {
+   "name": "E3 Saxo Classic",
+   "country": "BEL",
+   "from": "2027-03-26",
+   "to": "2027-03-26",
+   "article": "2027 E3 Saxo Classic"
+  },
+  {
+   "name": "Gent-Wevelgem",
+   "country": "BEL",
+   "from": "2027-03-28",
+   "to": "2027-03-28",
+   "article": "2027 Gent-Wevelgem"
+  },
+  {
+   "name": "Dwars door Vlaanderen",
+   "country": "BEL",
+   "from": "2027-03-31",
+   "to": "2027-03-31",
+   "article": "2027 Dwars door Vlaanderen"
+  },
+  {
+   "name": "Tour of Flanders",
+   "country": "BEL",
+   "from": "2027-04-04",
+   "to": "2027-04-04",
+   "article": "2027 Tour of Flanders (men's race)"
+  },
+  {
+   "name": "Tour of the Basque Country",
+   "country": "ESP",
+   "from": "2027-04-05",
+   "to": "2027-04-10",
+   "article": "2027 Tour of the Basque Country"
+  },
+  {
+   "name": "Paris–Roubaix",
+   "country": "FRA",
+   "from": "2027-04-11",
+   "to": "2027-04-11",
+   "article": "2027 Paris–Roubaix"
+  },
+  {
+   "name": "Amstel Gold Race",
+   "country": "NED",
+   "from": "2027-04-18",
+   "to": "2027-04-18",
+   "article": "2027 Amstel Gold Race"
+  },
+  {
+   "name": "La Flèche Wallonne",
+   "country": "BEL",
+   "from": "2027-04-21",
+   "to": "2027-04-21",
+   "article": "2027 La Flèche Wallonne"
+  },
+  {
+   "name": "Liège–Bastogne–Liège",
+   "country": "BEL",
+   "from": "2027-04-25",
+   "to": "2027-04-25",
+   "article": "2027 Liège–Bastogne–Liège"
+  },
+  {
+   "name": "Tour de Romandie",
+   "country": "SUI",
+   "from": "2027-04-27",
+   "to": "2027-05-02",
+   "article": "2027 Tour de Romandie"
+  },
+  {
+   "name": "Eschborn–Frankfurt",
+   "country": "GER",
+   "from": "2027-05-01",
+   "to": "2027-05-01",
+   "article": "2027 Eschborn–Frankfurt"
+  },
+  {
+   "name": "Giro d'Italia",
+   "country": "ITA",
+   "from": "2027-05-08",
+   "to": "2027-05-30",
+   "article": "2027 Giro d'Italia"
+  },
+  {
+   "name": "Tour Auvergne-Rhône-Alpes",
+   "country": "FRA",
+   "from": "2027-06-06",
+   "to": "2027-06-13",
+   "article": "2027 Tour Auvergne-Rhône-Alpes"
+  },
+  {
+   "name": "Copenhagen Sprint",
+   "country": "DEN",
+   "from": "2027-06-13",
+   "to": "2027-06-13",
+   "article": "2027 Copenhagen Sprint (men's race)"
+  },
+  {
+   "name": "Tour de Suisse",
+   "country": "SUI",
+   "from": "2027-06-16",
+   "to": "2027-06-20",
+   "article": "2027 Tour de Suisse"
+  },
+  {
+   "name": "Tour de France",
+   "country": "FRA",
+   "from": "2027-07-02",
+   "to": "2027-07-25",
+   "article": "2027 Tour de France",
+   "stages": [
+    { "date": "2027-07-02", "stage": "1", "start": "Edinburgh", "finish": "Carlisle", "km": 185, "type": "flat" },
+    { "date": "2027-07-03", "stage": "2", "start": "Keswick", "finish": "Liverpool", "km": 223, "type": "hilly" },
+    { "date": "2027-07-04", "stage": "3", "start": "Welshpool", "finish": "Cardiff", "km": 223, "type": "hilly" },
+    { "date": "2027-07-06", "stage": "4", "start": "Cherbourg-en-Cotentin", "finish": "Cherbourg-en-Cotentin", "km": 171, "type": "hilly" },
+    { "date": "2027-07-07", "stage": "5", "start": "Pontorson", "finish": "Plumelec", "km": 178, "type": "hilly" },
+    { "date": "2027-07-08", "stage": "6", "start": "Vannes", "finish": "Angers", "km": 193, "type": "hilly" },
+    { "date": "2027-07-09", "stage": "7", "start": "Blois", "finish": "Chambord", "km": 38, "type": "tt" },
+    { "date": "2027-07-10", "stage": "8", "start": "Bourges", "finish": "Le Creusot", "km": 224, "type": "hilly" },
+    { "date": "2027-07-11", "stage": "9", "start": "Villars-les-Dombes", "finish": "Grand Colombier", "km": 162, "type": "mountain" },
+    { "date": "2027-07-13", "stage": "10", "start": "Annecy", "finish": "Sallanches", "km": 171, "type": "mountain" },
+    { "date": "2027-07-14", "stage": "11", "start": "Cluses", "finish": "Les Saisies", "km": 150, "type": "mountain" },
+    { "date": "2027-07-15", "stage": "12", "start": "Chambéry", "finish": "Valence", "km": 162, "type": "flat" },
+    { "date": "2027-07-16", "stage": "13", "start": "Aubenas", "finish": "Montpellier", "km": 164, "type": "flat" },
+    { "date": "2027-07-17", "stage": "14", "start": "Montpellier", "finish": "Mende", "km": 199, "type": "mountain" },
+    { "date": "2027-07-18", "stage": "15", "start": "Rodez", "finish": "Albi", "km": 169, "type": "hilly" },
+    { "date": "2027-07-20", "stage": "16", "start": "Toulouse", "finish": "Toulouse", "km": 33, "type": "tt" },
+    { "date": "2027-07-21", "stage": "17", "start": "Muret", "finish": "Pau", "km": 186, "type": "flat" },
+    { "date": "2027-07-22", "stage": "18", "start": "Pau", "finish": "Saint-Lary-Soulan", "km": 174, "type": "mountain" },
+    { "date": "2027-07-23", "stage": "19", "start": "Hasparren", "finish": "Laruns", "km": 160, "type": "mountain" },
+    { "date": "2027-07-24", "stage": "20", "start": "Maubourguet", "finish": "Libourne", "km": 198, "type": "flat" },
+    { "date": "2027-07-25", "stage": "21", "start": "Saint-Quentin-en-Yvelines", "finish": "Paris", "km": 116, "type": "flat" }
+   ]
+  },
+  {
+   "name": "Clásica de San Sebastián",
+   "country": "ESP",
+   "from": "2027-07-31",
+   "to": "2027-07-31",
+   "article": "2027 Clásica de San Sebastián"
+  },
+  {
+   "name": "Tour de Pologne",
+   "country": "POL",
+   "from": "2027-08-02",
+   "to": "2027-08-08",
+   "article": "2027 Tour de Pologne"
+  },
+  {
+   "name": "Hamburg Cyclassics",
+   "country": "GER",
+   "from": "2027-08-15",
+   "to": "2027-08-15",
+   "article": "2027 Hamburg Cyclassics"
+  },
+  {
+   "name": "Renewi Tour",
+   "country": "BEL",
+   "from": "2027-08-18",
+   "to": "2027-08-22",
+   "article": "2027 Renewi Tour"
+  },
+  {
+   "name": "Bretagne Classic",
+   "country": "FRA",
+   "from": "2027-08-22",
+   "to": "2027-08-22",
+   "article": "2027 Bretagne Classic Ouest-France"
+  },
+  {
+   "name": "Vuelta a España",
+   "country": "ESP",
+   "from": "2027-09-04",
+   "to": "2027-09-24",
+   "article": "2027 Vuelta a España"
+  },
+  {
+   "name": "Grand Prix Cycliste de Québec",
+   "country": "CAN",
+   "from": "2027-09-10",
+   "to": "2027-09-10",
+   "article": "2027 Grand Prix Cycliste de Québec"
+  },
+  {
+   "name": "Grand Prix Cycliste de Montréal",
+   "country": "CAN",
+   "from": "2027-09-12",
+   "to": "2027-09-12",
+   "article": "2027 Grand Prix Cycliste de Montréal"
+  },
+  {
+   "name": "Il Lombardia",
+   "country": "ITA",
+   "from": "2027-10-09",
+   "to": "2027-10-09",
+   "article": "2027 Il Lombardia"
+  },
+  {
+   "name": "Tour of Guangxi",
+   "country": "CHN",
+   "from": "2027-10-12",
+   "to": "2027-10-17",
+   "article": "2027 Tour of Guangxi"
+  }
+ ]
+}
