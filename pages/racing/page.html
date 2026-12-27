@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  @font-face { font-family: Small; src: url(dejavu.woff2); }
+  html, body { margin: 0; background: #fff; }
+  body { width: 396px; height: 272px; position: relative; overflow: hidden; font-family: Bangers, sans-serif; letter-spacing: .8px; }
+  svg.art { position: absolute; inset: 0; }
+  #rows { position: absolute; left: 6px; top: 51px; width: 385px; }
+  .row { display: flex; height: 35px; margin-bottom: 1.6px; background: #fff; border: 2px solid #000; box-sizing: border-box; overflow: hidden; }
+  .when { width: 51px; flex: none; background: #000; color: #fff; text-align: center; line-height: 1; padding-top: 2px; }
+  .when b, .when i { display: block; font-weight: 400; font-style: normal; }
+  .when b { font-size: 12px; letter-spacing: 1.2px; } .when i { font-size: 17px; white-space: nowrap; }
+  .what { flex: 1; min-width: 0; padding: 0 3px 0 7px; }
+  .name { display: flex; gap: 7px; align-items: baseline; font-size: 18px; line-height: 16px; height: 17px; white-space: nowrap; }
+  .name em { font-style: normal; font-size: 13px; line-height: 14px; background: #000; color: #fff; padding: 0 5px 0 4px; flex: none; }
+  .detail { font: 700 12px/14px Small, sans-serif; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kind { width: 58px; flex: none; position: relative; border-left: 2px solid #000; text-align: center; }
+  .kind u { position: absolute; left: 0; right: 0; bottom: 0; text-decoration: none; font-size: 13px; line-height: 13px; }
+  .kind svg { position: absolute; left: 5px; top: 1px; }
+  .kind[data-type=""] u, .kind[data-type=oneday] u { bottom: 6px; font-size: 17px; line-height: 17px; }
+  .today { outline: 2px solid #000; }
+  .today .what { background: #000; color: #fff; } .today .name em { background: #fff; color: #000; }
+  .over { margin-top: 50px; text-align: center; font-size: 34px; line-height: 40px; background: #fff; border: 4px solid #000; padding: 16px; }
+</style>
+<svg class="art" width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+  <g id="bg"></g>
+  <path id="burst" fill="#fff" stroke="#000" stroke-width="3.5"/>
+  <text id="wait" text-anchor="middle" font-family="Bangers" letter-spacing="1">{{WAIT}}</text>
+  <!-- a road bike -->
+  <g id="bike" transform="translate(201 2)" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+  <g id="caption" transform="translate(7 7) rotate(-1.5 0 20)" font-family="Bangers"></g>
+</svg>
+<div id="rows">{{ROWS}}</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const add = (p, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; p.appendChild(e); return e; };
+Promise.all([document.fonts.load("40px Bangers"), document.fonts.load("700 12px Small")]).then(() => {
+  let d = "";
+  for (let r = 0, y = 0; y <= 276; y += 4, r++) for (let x = (r % 2) * 4; x <= 400; x += 8) {
+    const q = Math.max(0, Math.min(1, (x * .5 + y * .9 - 60) / 330)) * 8 * .62;
+    if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
+  }
+  add($("bg"), "path", { d });
+  d = "";
+  for (let i = 0; i < 28; i++) { const a = i * Math.PI / 14, k = i % 2 ? .8 : 1; d += `${i ? "L" : "M"}${(343 + 57 * k * Math.cos(a)).toFixed(1)} ${(24 + 29 * k * Math.sin(a)).toFixed(1)}`; }
+  $("burst").setAttribute("d", d + "Z");
+  const w = $("wait"); let size = 27;
+  w.setAttribute("x", 343.5);
+  do { w.setAttribute("font-size", size); w.setAttribute("y", 24 + size * .37); } while (w.getComputedTextLength() > 76 && size-- > 12);
+  const bike = "M18 30L30 12H56L42 30ZM42 30L28 8M22 8H33M18 30L30 12M56 12L66 30M56 12L54 6H61C67 6 67 14 61 14";
+  for (const [c, k] of [["#fff", 8], ["#000", 3.4]]) {
+    for (const x of [18, 66]) add($("bike"), "circle", { cx: x, cy: 30, r: 14, stroke: c, "stroke-width": k });
+    add($("bike"), "path", { d: bike, stroke: c, "stroke-width": k });
+  }
+  for (const x of [18, 66]) add($("bike"), "circle", { cx: x, cy: 30, r: 2, fill: "#000" });
+  const g = $("caption"), t = "NEXT SIX RACES", probe = add(g, "text", { "font-size": 29, "letter-spacing": 1.2 }, t), len = probe.getComputedTextLength(); probe.remove();
+  const box = (o, a) => add(g, "path", { d: `M${o + 4} ${o}h${len + 14}l-4 33h${-len - 14}z`, ...a });
+  box(3, { stroke: "#fff", "stroke-width": 2 }); box(0, { stroke: "#fff", "stroke-width": 3 });
+  add(g, "text", { x: 10, y: 27, "font-size": 29, "letter-spacing": 1.2, fill: "#fff" }, t);
+  // Long race names shrink until they fit beside their stage number.
+  for (const n of document.querySelectorAll(".name")) {
+    const s = n.firstElementChild; let f = 18;
+    while (n.scrollWidth > n.clientWidth && f > 11) s.style.fontSize = (f -= .5) + "px";
+  }
+  const HILL = { flat: "M0 15V12L14 11L26 12.5L46 11V15Z", hilly: "M0 15V12L9 6L16 11L25 4L33 11L39 7L46 12V15Z", mountain: "M0 15L13 3L19 9L31 0L46 15Z" };
+  for (const k of document.querySelectorAll(".kind")) {
+    if (HILL[k.dataset.type]) add(k.appendChild(Object.assign(document.createElementNS(NS, "svg"))), "path", { d: HILL[k.dataset.type] });
+    if (k.dataset.type === "tt") { const s = k.appendChild(document.createElementNS(NS, "svg")); add(s, "circle", { cx: 23, cy: 9, r: 6, fill: "none", stroke: "#000", "stroke-width": 2 }); add(s, "path", { d: "M23 9V5.5M23 9H26M21 1H25", stroke: "#000", "stroke-width": 1.8 }); }
+    const s = k.querySelector("svg"); if (s) { s.setAttribute("width", 46); s.setAttribute("height", 16); }
+  }
+  document.body.dataset.ready = "1";
+});
+</script>
