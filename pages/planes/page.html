@@ -34,9 +34,11 @@ document.fonts.load("40px Bangers").then(() => {
   }
   for (const [t, x, y] of [["N", X, Y - R - 5], ["S", X, Y + R + 20], ["E", X + R + 9, Y + 7], ["W", X - R - 8.5, Y + 7]])
     add(dial, "text", { x, y, "font-size": 21, "text-anchor": "middle", fill: "#fff", stroke: "#000", "stroke-width": 6, "stroke-linejoin": "round", "paint-order": "stroke" }, t);
-  const g = $("title"), t = "MILITARY FLYOVERS", probe = add(g, "text", { "font-size": 34, "letter-spacing": 1.6 }, t), w = probe.getComputedTextLength(); probe.remove();
+  const g = $("title"), t = "MILITARY AIRCRAFT TODAY", probe = add(g, "text", { "letter-spacing": 1.6 }, t); let f = 35, w;
+  do { probe.setAttribute("font-size", --f); w = probe.getComputedTextLength(); } while (w > 358);  // as big as will fit
+  probe.remove();
   add(g, "path", { d: `M4 0h${w + 16}l-4 37h${-w - 16}z`, fill: "#fff" });
-  add(g, "text", { x: 10, y: 31, "font-size": 34, "letter-spacing": 1.6 }, t);
+  add(g, "text", { x: 10, y: 18.5 + f * .37, "font-size": f, "letter-spacing": 1.6 }, t);
   const p = $("waiting");
   add(p, "rect", { x: 215.5, y: 51.5, width: 174, height: 117, fill: "#000", stroke: "#fff", "stroke-width": 3 });
   ["Waiting for the", "display's new", "software"].forEach((s, i) => add(p, "text", { x: 302, y: 92 + i * 27, "font-size": 22, "letter-spacing": 1, "text-anchor": "middle", fill: "#fff" }, s));

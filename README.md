@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military aircraft (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -129,7 +129,7 @@ GitHub remakes the pages every six hours and prepares 35 days ahead. It stops do
 
 Dates were checked against a 2021 copy of [Wikidata](https://www.wikidata.org), which is free to reuse.
 
-## Military flyovers
+## Military aircraft today
 
 The display looks for military aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. Each aircraft is listed once a day, with its tail number, type, heading and the time of its latest pass. "X3" means it has been over three times.
 

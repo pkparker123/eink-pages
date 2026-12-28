@@ -28,7 +28,7 @@
   <path id="burst" fill="#fff" stroke="#000" stroke-width="3.5"/>
   <text id="wait" text-anchor="middle" font-family="Bangers" letter-spacing="1">{{WAIT}}</text>
   <!-- a road bike -->
-  <g id="bike" transform="translate(201 2)" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+  <g id="bike" transform="translate(227 7) scale(.7)" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
   <g id="caption" transform="translate(7 7) rotate(-1.5 0 20)" font-family="Bangers"></g>
 </svg>
 <div id="rows">{{ROWS}}</div>
@@ -54,10 +54,12 @@ Promise.all([document.fonts.load("40px Bangers"), document.fonts.load("700 12px 
     add($("bike"), "path", { d: bike, stroke: c, "stroke-width": k });
   }
   for (const x of [18, 66]) add($("bike"), "circle", { cx: x, cy: 30, r: 2, fill: "#000" });
-  const g = $("caption"), t = "NEXT SIX RACES", probe = add(g, "text", { "font-size": 29, "letter-spacing": 1.2 }, t), len = probe.getComputedTextLength(); probe.remove();
+  const g = $("caption"), t = "NEXT WORLDTOUR RACES", probe = add(g, "text", { "letter-spacing": 1.2 }, t); let f = 30, len;
+  do { probe.setAttribute("font-size", --f); len = probe.getComputedTextLength(); } while (len > 192);  // as big as will fit
+  probe.remove();
   const box = (o, a) => add(g, "path", { d: `M${o + 4} ${o}h${len + 14}l-4 33h${-len - 14}z`, ...a });
   box(3, { stroke: "#fff", "stroke-width": 2 }); box(0, { stroke: "#fff", "stroke-width": 3 });
-  add(g, "text", { x: 10, y: 27, "font-size": 29, "letter-spacing": 1.2, fill: "#fff" }, t);
+  add(g, "text", { x: 10, y: 16.5 + f * .37, "font-size": f, "letter-spacing": 1.2, fill: "#fff" }, t);
   // Long race names shrink until they fit beside their stage number.
   for (const n of document.querySelectorAll(".name")) {
     const s = n.firstElementChild; let f = 17;
