@@ -23,6 +23,11 @@
 #include "music_certs.h"
 #include "weather.h"
 #include "guest.h"
+#include "octopus.h"
+#ifndef OCTOPUS_API_KEY       // an older secrets.h, from before the electricity page
+#define OCTOPUS_API_KEY ""
+#define OCTOPUS_ACCOUNT ""
+#endif
 #ifndef GUEST_WIFI_NAME       // an older secrets.h, from before the guest page
 #define GUEST_WIFI_NAME ""
 #define GUEST_WIFI_PASSWORD ""
@@ -319,10 +324,161 @@ void lookForMusic() {
   }
   xSemaphoreGive(musicLock);
 }
+
+// ---- electricity --------------------------------------------------------------
+// The display asks Octopus directly, so what you use is never published. The key goes only to
+// Octopus, over a checked connection, and nothing here can change your account.
+const char* const OCTOPUS = "https://api.oegb-kraken.energy/v1/";
+SemaphoreHandle_t powerLock;
+Power power;
+PowerState powerState = POWER_WAITING;
+volatile bool powerChanged = false, powerShowing = false;
+uint32_t powerAt = 0, powerWait = 0;          // when we last asked, and how long to leave it (ms)
+int64_t powerFor = 0;                         // the midnight our figures belong to
+
+int askOctopus(const String& what, bool withKey, String& text) {
+  UseNet hold;
+  WiFiClientSecure net;
+  net.setCACert(MUSIC_CERTS);                 // Octopus and Spotify use the same certificate company
+  HTTPClient http;
+  http.setTimeout(15000);
+  if (!http.begin(net, String(OCTOPUS) + what)) return -1;
+  if (withKey) http.setAuthorization(OCTOPUS_API_KEY, "");
+  int code = http.GET();
+  text = code == 200 ? http.getString() : String("");
+  http.end();
+  if (code != 200) Serial.printf("Octopus: answer %d\n", code);
+  return code;
+}
+// A Home Mini's figures come from a different part of Octopus, with a pass that lasts an hour.
+int askOctopusLive(const String& question, const String& pass, String& text) {
+  UseNet hold;
+  WiFiClientSecure net;
+  net.setCACert(MUSIC_CERTS);
+  HTTPClient http;
+  http.setTimeout(15000);
+  if (!http.begin(net, String(OCTOPUS) + "graphql/")) return -1;
+  http.addHeader("Content-Type", "application/json");
+  if (pass.length()) http.addHeader("Authorization", String("JWT ") + pass);
+  int code = http.POST(String("{\"query\":\"") + question + "\"}");
+  text = code == 200 ? http.getString() : String("");
+  http.end();
+  return code;
+}
+String utc(int64_t when) {
+  time_t t = (time_t)when;
+  struct tm d = *gmtime(&t);
+  char s[24];
+  strftime(s, sizeof s, "%Y-%m-%dT%H:%M:%SZ", &d);
+  return String(s);
+}
+// Adds a Home Mini's figures, if there is one. The page works without.
+bool addLive(int64_t from, int64_t now, Uses& uses) {
+  static String pass, mini;
+  static uint32_t passAt_ = 0, miniAt = 0;
+  String text;
+  if (!mini.length() && miniAt && millis() - miniAt < 60 * MINUTE) return false;   // none last time: look again each hour
+  if (!pass.length() || millis() - passAt_ > 50 * MINUTE) {
+    pass = "";
+    if (askOctopusLive(String("mutation{obtainKrakenToken(input:{APIKey:\\\"") + OCTOPUS_API_KEY + "\\\"}){token}}", "", text) == 200) pass = textFrom(text.c_str(), "token");
+    passAt_ = millis();
+    if (!pass.length()) return false;
+  }
+  if (!mini.length()) {
+    if (askOctopusLive(String("{account(accountNumber:\\\"") + OCTOPUS_ACCOUNT + "\\\"){electricityAgreements(active:true){meterPoint{meters(includeInactive:false){smartImportElectricityMeter{deviceId}}}}}}", pass, text) == 200) {
+      mini = textFrom(text.c_str(), "deviceId");
+      miniAt = millis();
+      if (!miniAt) miniAt = 1;
+    }
+    if (!mini.length()) return false;
+  }
+  bool any = false;
+  int code = askOctopusLive(String("{smartMeterTelemetry(deviceId:\\\"") + mini + "\\\",grouping:HALF_HOURLY,start:\\\"" + utc(from) + "\\\",end:\\\"" + utc(now) +
+                            "\\\"){readAt consumptionDelta}}", pass, text);
+  if (code != 200 || !readLive(text.c_str(), uses, any) || !any) {
+    if (strstr(text.c_str(), "errors")) { pass = ""; mini = ""; }                  // start afresh next time
+    any = false;
+  }
+  Serial.printf("Home Mini: %s\n", any ? "new figures" : "no figures");
+  return any;
+}
+void lookForPower() {
+  static Power fresh;                                       // only this part of the software touches these
+  static Meter meter;
+  static Prices prices, standing;
+  static Uses uses;
+  static int64_t meterAt = 0, pricesFor = 0;
+  static int failures = 0;
+  PowerState state = POWER_OFFLINE;
+  int64_t now = time(nullptr);
+  bool live = false;
+  if (WiFi.status() == WL_CONNECTED && now > 1766000000) {
+    int64_t start = midnightOf(now, -1), middle = midnightOf(now, 0), end = midnightOf(now, 1);
+    String text;
+    int code = 200;
+    if (!meterAt || now - meterAt > 12 * 3600 || pricesFor != middle) {              // which meter, and which tariff?
+      code = askOctopus(String("accounts/") + OCTOPUS_ACCOUNT + "/", true, text);
+      if (code == 200 && readAccount(text.c_str(), now, meter)) { meterAt = now; pricesFor = 0; }
+      else if (code == 200) code = -1;
+    }
+    if (code == 401 || code == 403 || code == 404) { state = POWER_KEY; meterAt = 0; }
+    else if (meterAt && !meter.mpan[0]) { state = POWER_NO_METER; meterAt = 0; }
+    else if (meterAt) {
+      const char* codes[2] = {tariffOn(meter, start + 43200), tariffOn(meter, middle + 43200)};
+      if (pricesFor != middle) {
+        prices.n = standing.n = 0;
+        bool all = true, same = !strcmp(codes[0], codes[1]);
+        for (int i = same ? 1 : 0; i < 2; i++) {
+          char product[40];
+          int64_t from = same || !i ? start : middle, to = i ? end : middle;
+          if (!productOf(codes[i], product, sizeof product)) continue;                // two-rate meters aren't covered
+          String base = String("products/") + product + "/electricity-tariffs/" + codes[i] + "/", when = String("/?page_size=200&period_from=") + utc(from) + "&period_to=" + utc(to);
+          all = askOctopus(base + "standard-unit-rates" + when, false, text) == 200 && readPrices(text.c_str(), from, to, prices) && all;
+          all = askOctopus(base + "standing-charges" + when, false, text) == 200 && readPrices(text.c_str(), from, to, standing) && all;
+        }
+        if (all) pricesFor = middle;
+      }
+      uses.n = 0;
+      bool heard = false;
+      for (int i = meter.serials - 1; i >= 0 && !uses.n; i--) {                      // an old meter may still be listed
+        code = askOctopus(String("electricity-meter-points/") + meter.mpan + "/meters/" + meter.serial[i] + "/consumption/?page_size=100&order_by=period&period_from=" + utc(start) + "&period_to=" + utc(end), true, text);
+        if (code == 200 && readUse(text.c_str(), uses)) heard = true;
+      }
+      live = addLive(start, now, uses);
+      if (heard || live) {
+        state = POWER_OK;
+        memset(&fresh, 0, sizeof fresh);
+        buildDay(fresh.day[0], start, middle, prices, standing, uses);
+        buildDay(fresh.day[1], middle, end, prices, standing, uses);
+        copyText(fresh.tariff, sizeof fresh.tariff, tariffName(codes[1]));
+        fresh.live = live;
+        powerFor = middle;
+      }
+    }
+  }
+  if (state == POWER_OK) { failures = 0; powerWait = (live ? 10 : fresh.day[0].whole ? 120 : 30) * MINUTE; }
+  else { if (failures < 6) failures++; powerWait = state == POWER_OFFLINE ? MINUTE << (failures - 1) : 60 * MINUTE; }
+  if (state == POWER_OK && pricesFor != midnightOf(now, 0)) powerWait = 5 * MINUTE;
+  powerAt = millis();
+  Serial.printf("Electricity: %s\n", state == POWER_OK ? "new figures" : state == POWER_KEY ? "key or account number not accepted" : state == POWER_NO_METER ? "no meter found" : "no answer");
+  xSemaphoreTake(powerLock, portMAX_DELAY);
+  bool had = powerState == POWER_OK;
+  if (state == POWER_OK && (!had || memcmp(&power, &fresh, sizeof power))) { power = fresh; powerState = state; powerChanged = true; }
+  if (state != POWER_OK && !had && state != powerState) { powerState = state; powerChanged = true; }   // keep good figures through a bad patch
+  xSemaphoreGive(powerLock);
+}
+bool powerDue() {
+  if (!strlen(OCTOPUS_API_KEY) || !strlen(OCTOPUS_ACCOUNT)) return false;
+  if (!powerAt) return true;                                // once at the start, so the page is ready
+  if (!powerShowing) return false;
+  bool newDay = powerFor && powerFor != midnightOf(time(nullptr), 0) && millis() - powerAt > MINUTE;
+  return newDay || millis() - powerAt >= powerWait;
+}
 // In the background, so the dial carries on as normal.
 void watchMusic(void*) {
   while (true) {
     if (musicShowing) lookForMusic();
+    if (powerDue()) lookForPower();
     vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
@@ -418,6 +574,17 @@ void draw(bool clean) {
     xSemaphoreGive(musicLock);
     drawMusic(frame, copy, state);
   }
+  powerShowing = !strcmp(s.live, "power");
+  if (powerShowing) {
+    static Power copy;
+    xSemaphoreTake(powerLock, portMAX_DELAY);
+    powerChanged = false;
+    rollOver(power, time(nullptr));
+    copy = power;
+    PowerState state = powerState;
+    xSemaphoreGive(powerLock);
+    drawPower(frame, copy, state, time(nullptr));
+  }
   bool guest = !strcmp(s.live, "guest");
   static bool wasGuest = false;
   if (guest) drawGuest(frame, GUEST_WIFI_NAME, GUEST_WIFI_PASSWORD, WIFI_NAME, WIFI_PASSWORD);
@@ -490,6 +657,7 @@ bool wanted(const Entry& e) {
 #ifndef WATCH_PLANES
   if (!strcmp(e.live, "planes") || isWeather(e.live)) return false;  // these need the private home_map.h
 #endif
+  if (!strcmp(e.live, "power")) return strlen(OCTOPUS_API_KEY) && strlen(OCTOPUS_ACCOUNT);
   if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME);
   if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
@@ -595,6 +763,7 @@ void setup() {
   message("Getting your pages...", "This takes about half a minute.");
   netLock = xSemaphoreCreateRecursiveMutex();
   musicLock = xSemaphoreCreateMutex();
+  powerLock = xSemaphoreCreateMutex();
 #ifdef WATCH_PLANES
   planeLock = xSemaphoreCreateMutex();
   loadPlanes();
@@ -605,7 +774,7 @@ void setup() {
   if (check()) draw(true);
   else explain();
   lastChange = millis();
-  if (strlen(SPOTIFY_REFRESH_TOKEN)) xTaskCreatePinnedToCore(watchMusic, "music", 16384, nullptr, 1, nullptr, 0);
+  if (strlen(SPOTIFY_REFRESH_TOKEN) || strlen(OCTOPUS_API_KEY)) xTaskCreatePinnedToCore(watchMusic, "music", 16384, nullptr, 1, nullptr, 0);
 #ifdef WATCH_PLANES
   xTaskCreatePinnedToCore(watchPlanes, "planes", 16384, nullptr, 1, nullptr, 0);
 #endif
@@ -660,11 +829,12 @@ void loop() {
     if (f != face) {
       face = f;
       // Every five minutes. The weather page looks for a new forecast if it's due, and moves on with the hour.
-      if (!strcmp(screens[current].live, "clock") || isWeather(screens[current].live)) draw(false);
+      if (!strcmp(screens[current].live, "clock") || isWeather(screens[current].live) || !strcmp(screens[current].live, "power")) draw(false);
     }
 #ifdef WATCH_PLANES
     if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
 #endif
+    if (powerChanged && !strcmp(screens[current].live, "power")) draw(false);
     if (musicChanged && !strcmp(screens[current].live, "music")) draw(false);
     if (!strcmp(screens[current].live, "guest") && millis() - lastChange >= GUEST_FOR_MIN * MINUTE) {
       moveTo(0);

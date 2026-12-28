@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races and the guest Wi-Fi code (once it's set up).
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -74,6 +74,15 @@ Visitors scan this screen to join your guest Wi-Fi. The display makes the code i
 2. Put its name and password in the two `GUEST_WIFI` lines in `secrets.h`, then upload `eink_display.ino` again.
 
 Anyone who can see or photograph the screen can join, so it won't show your main Wi-Fi. It is skipped when screens change by themselves, and goes back to the first screen after five minutes. Change the guest password from time to time.
+
+## Turning on the electricity page
+
+For Octopus Energy customers with a smart meter. It shows what each hour of yesterday and today used and cost, with your tariff's prices. The display asks Octopus directly, so your use and costs are never published.
+
+1. On the [Octopus website](https://octopus.energy), open **Personal details**, then **Developer settings**, then **API access**, and copy the key.
+2. Put the key and your account number (it starts `A-`) in the two `OCTOPUS` lines in `secrets.h`, then upload `eink_display.ino` again.
+
+The key works like a password, so never share it. Octopus usually has a day's readings the day after. With an Octopus Home Mini, today's are shown as well. Costs are worked out from Octopus's prices and may differ slightly from your bill. Meters with separate day and night readings aren't covered.
 
 ## Turning on Spotify
 

@@ -23,3 +23,9 @@
 // Wi-Fi: anyone who can see the guest screen can join. The screen appears by itself once the name is in.
 #define GUEST_WIFI_NAME      ""
 #define GUEST_WIFI_PASSWORD  ""
+
+// Leave these two empty if you aren't with Octopus Energy. The key is on their website, under Personal
+// details > Developer settings > API access. Treat it like a password. The electricity screen
+// appears by itself once both are filled in.
+#define OCTOPUS_API_KEY  ""
+#define OCTOPUS_ACCOUNT  ""
