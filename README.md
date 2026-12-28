@@ -124,7 +124,7 @@ The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) d
 
 ## Weather
 
-Today and tomorrow are two separate pages, each from midnight to midnight. They share a screen, with today on the left. In `screens.json` you can also put either one beside the date. Temperature is a line, rain is bars in millimetres, and there's a symbol every two hours. The ruler has a mark and a number for every hour, with this hour's in a black box. Fine dots mark the night. A black bar covers the hours when gusts reach 35 mph or more, and nothing is shown when the wind is lighter.
+Today and tomorrow are two separate pages, each from midnight to midnight. They share a screen, with today on the left. In `screens.json` you can also put either one beside the date. Temperature is a line, rain is bars in millimetres, and there's a symbol every two hours. The ruler has a mark and a number for every hour, with this hour's in a black box. Fine dots mark the night. The wind arrows point the way it's blowing, with its speed in mph underneath. They turn black when gusts reach 35 mph.
 
 - The display gets it from [Open-Meteo](https://open-meteo.com), which is free for non-commercial use and needs no key. The forecast is the Met Office's. Both ask for credit (CC BY 4.0 and CC BY-SA 4.0).
 - Home's position comes from the private `home_map.h`, rounded to about 10 km before it's sent.

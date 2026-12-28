@@ -335,10 +335,10 @@ void getWeather() {
   HTTPClient http;
   http.setTimeout(10000);
   // Rounded to about 10 km, so the service only learns the town. "ukmo_seamless" is the Met Office's forecast.
-  char url[400];
+  char url[480];
   snprintf(url, sizeof url,
            "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&hourly=temperature_2m,apparent_temperature,"
-           "precipitation,weather_code,wind_gusts_10m,is_day&models=ukmo_seamless&wind_speed_unit=mph&timeformat=unixtime"
+           "precipitation,weather_code,wind_gusts_10m,is_day,wind_speed_10m,wind_direction_10m&models=ukmo_seamless&wind_speed_unit=mph&timeformat=unixtime"
            "&timezone=Europe%%2FLondon&forecast_days=4", HOME_LAT, HOME_LON);
   int code = 0;
   bool good = false;
