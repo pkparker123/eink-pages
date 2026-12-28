@@ -1,0 +1,22 @@
+name: probe
+on: { push: { branches: [octopus-probe] } }
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 - <<'P'
+          import re,subprocess
+          s=open('firmware/eink_display/music_certs.h').read()
+          pem=''.join(re.findall(r'"(.*?)\\n"',s,)); lines=re.findall(r'"([^"]*?)\\n"',s); open('c.pem','w').write('\n'.join(lines)+'\n')
+          blocks=re.findall(r'-----BEGIN CERTIFICATE-----\n.*?-----END CERTIFICATE-----\n',open('c.pem').read(),re.S)
+          print(len(blocks),'certificates')
+          for b in blocks:
+              open('one.pem','w').write(b); n=subprocess.run('openssl x509 -noout -subject -in one.pem',shell=True,capture_output=True,text=True).stdout.strip()
+              r=subprocess.run('openssl s_client -connect api.oegb-kraken.energy:443 -servername api.oegb-kraken.energy -CAfile one.pem -no-CApath -no-CAstore -verify_hostname api.oegb-kraken.energy -tls1_2 </dev/null 2>/dev/null | grep "Verify return" | head -1',shell=True,capture_output=True,text=True).stdout.strip()
+              print(n,'->',r)
+          P
+          mkdir e; curl -s -o /dev/null -w "all together: %{http_code} verify %{ssl_verify_result}\n" --capath e --cacert c.pem https://api.oegb-kraken.energy/v1/products/COSY-22-12-08/
