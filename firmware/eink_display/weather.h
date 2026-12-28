@@ -217,11 +217,22 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   const Hour* h = w.hour + first;                               // h[0] is midnight, h[24] the next midnight
   int current = tomorrow_ ? -1 : (int)((now - h[0].at) / 3600);
   if (current >= HOURS) current = HOURS - 1;                    // the long day when the clocks go back
-  float low = 99, high = -99, rain = 0, most = 0, gust = 0, wind = 0;
+  float low = 99, high = -99, rain = 0, gust = 0, wind = 0;
   for (int i = 0; i < HOURS; i++) {                             // h[24] belongs to the next day, except for its rain
     low = fminf(low, h[i].temp); high = fmaxf(high, h[i].temp); gust = fmaxf(gust, h[i].gust);
     wind = fmaxf(wind, h[i].wind);
-    rain += h[i + 1].rain; most = fmaxf(most, h[i + 1].rain);   // each total is for the hour just gone
+    rain += h[i + 1].rain;                                      // each total is for the hour just gone
+  }
+  // Today and tomorrow share the same scales, so they can be compared, and so the temperature line
+  // carries on from one to the other.
+  float top_ = -99, bottom = 99, most = 0;
+  for (int d = 0; d < 2; d++) {
+    int start = dayStart(w, now, d);
+    for (int i = 0; start >= 0 && i <= HOURS; i++) {
+      const Hour& k = w.hour[start + i];
+      top_ = fmaxf(top_, k.temp); bottom = fminf(bottom, k.temp);
+      if (i) most = fmaxf(most, k.rain);
+    }
   }
   char s[48];
   auto inC = [&](float t) { snprintf(s, sizeof s, "%ld\u00b0", lroundf(t)); return s; };
@@ -284,12 +295,6 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
-  // Today and tomorrow share one scale, so they can be compared, and so the line carries on from one to the other.
-  float top_ = -99, bottom = 99;
-  for (int d = 0; d < 2; d++) {
-    int start = dayStart(w, now, d);
-    for (int i = 0; start >= 0 && i <= HOURS; i++) { top_ = fmaxf(top_, w.hour[start + i].temp); bottom = fminf(bottom, w.hour[start + i].temp); }
-  }
   float mid = (top_ + bottom) / 2, span = fmaxf(top_ - bottom, 5);
   auto level = [&](float t) { return (T_HIGH + T_LOW) / 2.0f - (t - mid) / span * (T_LOW - T_HIGH); };
   auto smooth = [&](float i) {                                  // a gentle average, then a curve through it
