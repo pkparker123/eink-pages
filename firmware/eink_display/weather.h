@@ -189,11 +189,9 @@ static void drop(uint8_t* b, int cx, int y, bool white) {
   }
 }
 
-// Draws one day on one half of the screen. "place" may be empty.
-static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, bool onRight, const char* place) {
-  halfAt = onRight ? HALF_X : 0;
-  box(b, 0, 0, HALF_W, SCREEN_H, true);
-  int first = -1;                                               // find the right midnight
+// Where a day starts in the forecast: its midnight. -1 if the forecast doesn't cover it.
+static int dayStart(const Weather& w, int64_t now, bool tomorrow_) {
+  int first = -1;
   for (int i = 0; i < w.n; i++) {
     time_t when = (time_t)w.hour[i].at;
     if (localtime(&when)->tm_hour) continue;
@@ -201,6 +199,13 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
     else { if (first >= 0 && tomorrow_) first = i; break; }     // the first midnight after now
   }
   if (first >= 0 && (first + HOURS >= w.n || (!tomorrow_ && now >= w.hour[first].at + 25 * 3600))) first = -1;
+  return first;
+}
+// Draws one day on one half of the screen. "place" may be empty. "joined" means the two days are side by side.
+static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, bool onRight, bool joined, const char* place) {
+  halfAt = onRight ? HALF_X : 0;
+  box(b, 0, 0, HALF_W, SCREEN_H, true);
+  int first = dayStart(w, now, tomorrow_);
   box(b, 0, 0, HALF_W, 25, false);
   int x = 6 + songText(b, tomorrow_ ? "Tomorrow" : "Today", 4, 6, -2, true) + 8;
   if (first < 0) {                                              // no forecast, or a very old one
@@ -279,16 +284,24 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);
 
   // Temperature, as a smooth line.
-  float top_ = fmaxf(high, h[HOURS].temp), bottom = fminf(low, h[HOURS].temp), mid = (top_ + bottom) / 2, span = fmaxf(top_ - bottom, 5);
+  // Today and tomorrow share one scale, so they can be compared, and so the line carries on from one to the other.
+  float top_ = -99, bottom = 99;
+  for (int d = 0; d < 2; d++) {
+    int start = dayStart(w, now, d);
+    for (int i = 0; start >= 0 && i <= HOURS; i++) { top_ = fmaxf(top_, w.hour[start + i].temp); bottom = fminf(bottom, w.hour[start + i].temp); }
+  }
+  float mid = (top_ + bottom) / 2, span = fmaxf(top_ - bottom, 5);
   auto level = [&](float t) { return (T_HIGH + T_LOW) / 2.0f - (t - mid) / span * (T_LOW - T_HIGH); };
   auto smooth = [&](float i) {                                  // a gentle average, then a curve through it
-    auto p = [&](int k) { k = k < 0 ? 0 : k > HOURS ? HOURS : k; return h[k].temp; };
+    auto p = [&](int k) { k = k + first < 0 ? 0 : k + first >= w.n ? w.n - 1 - first : k; return h[k].temp; };
     int k = (int)i; float f = i - k;
     float a = p(k - 1), c = p(k), d = p(k + 1), e = p(k + 2);
     return c + .5f * f * (d - a + f * (2 * a - 5 * c + 4 * d - e + f * (3 * (c - d) + e - a)));
   };
-  for (int pass = 0; pass < 2; pass++) for (float i = 0; i <= HOURS; i += .02f) {
-    int cx = lroundf(at(i)), cy = lroundf(level(smooth(i))), r = pass ? 2 : 4;
+  float from = joined && onRight ? -X0 * HOURS / (float)(X1 - X0) : 0;                     // out to the divide
+  float to = joined && !onRight ? HOURS * (HALF_W - 1 - X0) / (float)(X1 - X0) : HOURS;
+  for (int pass = 0; pass < 2; pass++) for (float i = from; i <= to; i += .02f) {
+    int cx = lroundf(at(i)), cy = lroundf(level(smooth(fminf(HOURS, fmaxf(0, i))))), r = pass ? 2 : 4;
     for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) px(b, cx + dx, cy + dy, !pass);
   }
   int hot = 0, cold = 0;
@@ -339,11 +352,12 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
 // is tomorrow, on the right-hand side, and "wx0+wx1" also puts a page on the left.
 static bool isWeather(const char* tag) { return !strncmp(tag, "wx", 2); }
 void drawWeather(uint8_t* b, const Weather& w, int64_t now, const char* tag, const char* place) {
+  bool joined = !strcmp(tag, "wx0+wx1");
   if (tag[2] && tag[3] == '+') {
-    drawDay(b, w, now, tag[2] == '1', false, place);
+    drawDay(b, w, now, tag[2] == '1', false, joined, place);
     tag += 4;
   }
-  if (isWeather(tag)) drawDay(b, w, now, tag[2] == '1', true, place);
+  if (isWeather(tag)) drawDay(b, w, now, tag[2] == '1', true, joined, place);
   halfAt = HALF_X;
   for (int y = 0; y < SCREEN_H; y++) px(b, 0, y, y < 25), px(b, 1, y, y < 25);   // a line between the two halves
 }
