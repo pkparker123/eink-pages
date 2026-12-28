@@ -18,3 +18,8 @@
 #define SPOTIFY_CLIENT_ID      ""
 #define SPOTIFY_CLIENT_SECRET  ""
 #define SPOTIFY_REFRESH_TOKEN  ""
+
+// Leave these two empty until your router has a guest network. Use its details here, never your main
+// Wi-Fi: anyone who can see the guest screen can join. The screen appears by itself once the name is in.
+#define GUEST_WIFI_NAME      ""
+#define GUEST_WIFI_PASSWORD  ""

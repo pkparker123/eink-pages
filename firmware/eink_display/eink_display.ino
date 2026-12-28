@@ -22,6 +22,11 @@
 #include "music.h"
 #include "music_certs.h"
 #include "weather.h"
+#include "guest.h"
+#ifndef GUEST_WIFI_NAME       // an older secrets.h, from before the guest page
+#define GUEST_WIFI_NAME ""
+#define GUEST_WIFI_PASSWORD ""
+#endif
 #ifndef SPOTIFY_REFRESH_TOKEN  // an older secrets.h, from before the music page
 #define SPOTIFY_CLIENT_ID ""
 #define SPOTIFY_CLIENT_SECRET ""
@@ -45,6 +50,7 @@ const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
 const int CLEAN_EVERY = 8;                // full flash after this many quick changes
 const uint32_t LOOK_EVERY_SEC = 20;       // look for aircraft (adsb.fi allows up to one look a second)
 const uint32_t WEATHER_EVERY_MIN = 20;    // get a new forecast, but only while the weather page is showing
+const uint32_t GUEST_FOR_MIN = 5;         // then hide the guest Wi-Fi code and go back to the first screen
 const uint32_t MUSIC_EVERY_SEC = 15;      // ask Spotify what's on, but only while the music page is showing
 
 // ---- wiring on the board -------------------------------------------------
@@ -412,6 +418,11 @@ void draw(bool clean) {
     xSemaphoreGive(musicLock);
     drawMusic(frame, copy, state);
   }
+  bool guest = !strcmp(s.live, "guest");
+  static bool wasGuest = false;
+  if (guest) drawGuest(frame, GUEST_WIFI_NAME, GUEST_WIFI_PASSWORD, WIFI_NAME, WIFI_PASSWORD);
+  if (wasGuest && !guest) clean = true;   // a full refresh, so no faint copy of the code is left behind
+  wasGuest = guest;
   if (everDrawn && !clean && !memcmp(frame, shown, SCREEN_BYTES)) return;
   bool full = clean || !everDrawn || quickChanges >= CLEAN_EVERY;
   display.setFullWindow();
@@ -479,6 +490,7 @@ bool wanted(const Entry& e) {
 #ifndef WATCH_PLANES
   if (!strcmp(e.live, "planes") || isWeather(e.live)) return false;  // these need the private home_map.h
 #endif
+  if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME);
   if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
 }
@@ -654,9 +666,15 @@ void loop() {
     if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
 #endif
     if (musicChanged && !strcmp(screens[current].live, "music")) draw(false);
+    if (!strcmp(screens[current].live, "guest") && millis() - lastChange >= GUEST_FOR_MIN * MINUTE) {
+      moveTo(0);
+      lastChange = millis();
+      draw(false);
+    }
     if (tidesMissing && millis() - lastTides > 10 * MINUTE) draw(false);
     if (autoChange && screenCount > 1 && millis() - lastChange >= changeAfter) {
       moveTo(current + 1);
+      if (!strcmp(screens[current].live, "guest")) moveTo(current + 1);   // only shown when someone asks for it
       lastChange = millis();
       changeAfter = CHANGE_EVERY_MIN * MINUTE;
       draw(false);

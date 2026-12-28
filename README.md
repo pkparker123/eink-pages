@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in) and the next cycling races.
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military flyovers (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -65,6 +65,15 @@ The screens are the clock, the weather (once it has `home_map.h`), the tides (on
 
 The display asks for the tides each time it shows them and doesn't save them.
 They are a guide only: check official times before going in or near the water.
+
+## Turning on the guest Wi-Fi code
+
+Visitors scan this screen to join your guest Wi-Fi. The display makes the code itself, so the password stays in `secrets.h` and never goes on GitHub.
+
+1. On your router, switch on a guest network that is kept apart from your own devices. Give it its own long password, used nowhere else.
+2. Put its name and password in the two `GUEST_WIFI` lines in `secrets.h`, then upload `eink_display.ino` again.
+
+Anyone who can see or photograph the screen can join, so it won't show your main Wi-Fi. It is skipped when screens change by themselves, and goes back to the first screen after five minutes. Change the guest password from time to time.
 
 ## Turning on Spotify
 
