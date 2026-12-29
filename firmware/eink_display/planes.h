@@ -178,7 +178,7 @@ static void placeName(const char* code, const char* name, char* out, size_t size
     {"AGP", "Malaga"}, {"ALC", "Alicante"}, {"PMI", "Palma"}, {"IBZ", "Ibiza"}, {"MAH", "Menorca"}, {"ACE", "Lanzarote"}, {"LPA", "Gran Canaria"},
     {"TFS", "Tenerife"}, {"TFN", "Tenerife"}, {"FUE", "Fuerteventura"}, {"FNC", "Madeira"}, {"LIS", "Lisbon"}, {"OPO", "Porto"}, {"FAO", "Faro"},
     {"TLS", "Toulouse"}, {"NTE", "Nantes"}, {"BOD", "Bordeaux"}, {"GVA", "Geneva"}, {"CMF", "Chambery"}, {"GNB", "Grenoble"}, {"FCO", "Rome"},
-    {"MXP", "Milan"}, {"VCE", "Venice"}, {"NAP", "Naples"}, {"MLA", "Malta"}, {"ATH", "Athens"}, {"HER", "Heraklion"}, {"RHO", "Rhodes"}, {"CFU", "Corfu"},
+    {"MXP", "Milan"}, {"BGY", "Bergamo"}, {"CRL", "Charleroi"}, {"VCE", "Venice"}, {"NAP", "Naples"}, {"MLA", "Malta"}, {"ATH", "Athens"}, {"HER", "Heraklion"}, {"RHO", "Rhodes"}, {"CFU", "Corfu"},
     {"DLM", "Dalaman"}, {"AYT", "Antalya"}, {"BJV", "Bodrum"}, {"IST", "Istanbul"}, {"SAW", "Istanbul"}, {"PFO", "Paphos"}, {"LCA", "Larnaca"}, {"DXB", "Dubai"},
     {"JFK", "New York"}, {"EWR", "Newark"}, {"IAD", "Washington"}, {"BOS", "Boston"}, {"ORD", "Chicago"}, {"ATL", "Atlanta"}, {"MIA", "Miami"}, {"MCO", "Orlando"},
     {"DFW", "Dallas"}, {"IAH", "Houston"}, {"LAX", "Los Angeles"}, {"SFO", "San Francisco"}, {"PHL", "Philadelphia"}, {"YYZ", "Toronto"}, {"YUL", "Montreal"},
