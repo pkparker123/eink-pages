@@ -48,8 +48,8 @@
 #endif
 
 // ---- settings you might want to change -----------------------------------
-const bool AUTO_CHANGE_AT_START = false;  // change screens without being asked?
-const uint32_t CHANGE_EVERY_MIN = 10;     // how often, when it's on
+const bool AUTO_CHANGE_AT_START = true;   // change screens without being asked?
+const uint32_t CHANGE_EVERY_MIN = 5;      // how often, when it's on
 const uint32_t REST_AFTER_DIAL_MIN = 60;  // leave it alone after someone uses the dial
 const uint32_t CHECK_EVERY_MIN = 30;      // look for new pages on GitHub
 const int CLEAN_EVERY = 8;                // full flash after this many quick changes

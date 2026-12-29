@@ -51,7 +51,7 @@ Everything here is public, so don't add personal details to a page.
 | Control | What it does |
 | --- | --- |
 | Turn the dial | Previous or next screen |
-| Press the dial | Start or stop changing screens every 10 minutes |
+| Press the dial | Stop or start changing screens by themselves every 5 minutes (on when it starts) |
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
