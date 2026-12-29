@@ -28,7 +28,7 @@ struct Pass {
   int8_t asked;                         // have we looked it up? 0 no, 1 to 3 tries, 9 done
   int64_t when;
 };
-struct Log { char day[12]; int32_t count; int16_t total[KINDS]; Pass pass[MAX_PASSES]; };
+struct Log { char day[12]; int32_t count; int64_t since; int16_t total[KINDS]; Pass pass[MAX_PASSES]; };
 struct Track { char hex[8], flight[10]; float x, y, drawn; long seen, inside; int16_t came; };
 struct Plane { char hex[8], tail[12], flight[10], type[20], who[24], from[20]; Kind kind; bool scheduled; double lat, lon; int heading, feet; float age; };
 
@@ -241,6 +241,7 @@ class Watcher {
     snprintf(log.day, sizeof log.day, "%s", day);
     memset(tracks, 0, sizeof tracks);
   }
+  void watching(long now) { if (!log.since) log.since = now; }   // aircraft before this were never seen
   // Returns true when the page should be drawn again.
   bool see(const Plane& p, long now) {
     if (p.age > 40) return false;
@@ -449,9 +450,13 @@ void drawSky(uint8_t* b, const Log& log, const uint8_t* map, bool watching) {
   box(b, 0, 0, SCREEN_W, SKY_Y - 2, false);
   oneLine(b, "Aircraft over our house", 4, 6, -2, 420, true);
   char s[64];
-  snprintf(s, sizeof s, watching ? "Within 5 km" : "Not connected");
+  // If it started part way through the day, say so: earlier aircraft can't be looked up.
+  time_t since = (time_t)log.since;
+  struct tm from = *localtime(&since);
+  if (watching && log.since && (from.tm_hour || from.tm_min > 10)) snprintf(s, sizeof s, "Watching since %02d:%02d", from.tm_hour % 24, from.tm_min % 60);
+  else snprintf(s, sizeof s, watching ? "Within 5 km" : "Not connected");
   songText(b, s, 6, SCREEN_W - 6 - songText(b, s, 6, 0, 0, false, true), 2, true);
-  text(b, NOTE, NOTE_N, "ADSB.FI + HEXDB.IO + OPENSTREETMAP", SKY_X + 70, 4, true);
+  text(b, NOTE, NOTE_N, "ADSB.FI + HEXDB.IO + OPENSTREETMAP", SKY_X + 60, 4, true);
   for (int y = 0; y < SKY_H; y++) for (int x = 0; x < SKY_W; x++) if (!(map[y * ((SKY_W + 7) / 8) + x / 8] & (128 >> (x % 8)))) px(b, SKY_X + x, SKY_Y + y, false);
 
   // Newest first in each list.
@@ -527,4 +532,5 @@ void drawSky(uint8_t* b, const Log& log, const uint8_t* map, bool watching) {
   for (int i = 0; i < rows[EMERGENCY]; i++) drawPass(b, log.pass[shown[first[EMERGENCY] + i]], first[EMERGENCY] + i + 1, RX, split + 21 + i * ROW_H, RW);
   if (!rows[EMERGENCY]) empty("None yet", RX, split + 50, RW);
   drawWidth = HALF_W;
+  halfAt = HALF_X;
 }

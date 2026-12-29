@@ -4,10 +4,10 @@
   @font-face { font-family: Bangers; src: url(bangers.woff2); }
   @font-face { font-family: Small; src: url(dejavu.woff2); }
   html, body { margin: 0; background: #fff; }
-  body { width: 396px; height: 272px; position: relative; overflow: hidden; font-family: Bangers, sans-serif; letter-spacing: .8px; }
+  body { width: 792px; height: 272px; position: relative; overflow: hidden; font-family: Bangers, sans-serif; letter-spacing: .8px; }
   svg.art { position: absolute; inset: 0; }
-  #rows { position: absolute; left: 6px; top: 51px; width: 385px; }
-  .row { display: flex; height: 35px; margin-bottom: 1.6px; background: #fff; border: 2px solid #000; box-sizing: border-box; overflow: hidden; }
+  #rows { position: absolute; left: 6px; top: 51px; width: 780px; height: 220px; display: flex; flex-flow: column wrap; column-gap: 8px; align-content: flex-start; }
+  .row { display: flex; width: 386px; flex: none; height: 35px; margin-bottom: 1.6px; background: #fff; border: 2px solid #000; box-sizing: border-box; overflow: hidden; }
   .when { width: 51px; flex: none; background: #000; color: #fff; text-align: center; line-height: 1; padding-top: 2px; }
   .when b, .when i { display: block; font-weight: 400; font-style: normal; }
   .when b { font-size: 12px; letter-spacing: 1.2px; } .when i { font-size: 17px; white-space: nowrap; }
@@ -21,14 +21,14 @@
   .kind[data-type=""] u, .kind[data-type=oneday] u { bottom: 6px; font-size: 17px; line-height: 17px; }
   .today { outline: 2px solid #000; }
   .today .what { background: #000; color: #fff; } .today .name em { background: #fff; color: #000; }
-  .over { margin-top: 50px; text-align: center; font-size: 34px; line-height: 40px; background: #fff; border: 4px solid #000; padding: 16px; }
+  .over { margin: 50px 150px 0; text-align: center; font-size: 34px; line-height: 40px; background: #fff; border: 4px solid #000; padding: 16px; }
 </style>
-<svg class="art" width="396" height="272" viewBox="0 0 396 272" xmlns="http://www.w3.org/2000/svg">
+<svg class="art" width="792" height="272" viewBox="0 0 792 272" xmlns="http://www.w3.org/2000/svg">
   <g id="bg"></g>
   <path id="burst" fill="#fff" stroke="#000" stroke-width="3.5"/>
   <text id="wait" text-anchor="middle" font-family="Bangers" letter-spacing="1">{{WAIT}}</text>
   <!-- a road bike -->
-  <g id="bike" transform="translate(227 7) scale(.7)" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+  <g id="bike" transform="translate(560 1)" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
   <g id="caption" transform="translate(7 7) rotate(-1.5 0 20)" font-family="Bangers"></g>
 </svg>
 <div id="rows">{{ROWS}}</div>
@@ -37,25 +37,25 @@ const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
 const add = (p, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; p.appendChild(e); return e; };
 Promise.all([document.fonts.load("40px Bangers"), document.fonts.load("700 12px Small")]).then(() => {
   let d = "";
-  for (let r = 0, y = 0; y <= 276; y += 4, r++) for (let x = (r % 2) * 4; x <= 400; x += 8) {
-    const q = Math.max(0, Math.min(1, (x * .5 + y * .9 - 60) / 330)) * 8 * .62;
+  for (let r = 0, y = 0; y <= 276; y += 4, r++) for (let x = (r % 2) * 4; x <= 800; x += 8) {
+    const q = Math.max(0, Math.min(1, (x * .3 + y * .9 - 60) / 380)) * 8 * .62;
     if (q > .7) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`;
   }
   add($("bg"), "path", { d });
   d = "";
-  for (let i = 0; i < 28; i++) { const a = i * Math.PI / 14, k = i % 2 ? .8 : 1; d += `${i ? "L" : "M"}${(343 + 57 * k * Math.cos(a)).toFixed(1)} ${(24 + 29 * k * Math.sin(a)).toFixed(1)}`; }
+  for (let i = 0; i < 28; i++) { const a = i * Math.PI / 14, k = i % 2 ? .8 : 1; d += `${i ? "L" : "M"}${(724 + 64 * k * Math.cos(a)).toFixed(1)} ${(24 + 29 * k * Math.sin(a)).toFixed(1)}`; }
   $("burst").setAttribute("d", d + "Z");
   const w = $("wait"); let size = 27;
-  w.setAttribute("x", 343.5);
-  do { w.setAttribute("font-size", size); w.setAttribute("y", 24 + size * .37); } while (w.getComputedTextLength() > 76 && size-- > 12);
+  w.setAttribute("x", 724.5);
+  do { w.setAttribute("font-size", size); w.setAttribute("y", 24 + size * .37); } while (w.getComputedTextLength() > 86 && size-- > 12);
   const bike = "M18 30L30 12H56L42 30ZM42 30L28 8M22 8H33M18 30L30 12M56 12L66 30M56 12L54 6H61C67 6 67 14 61 14";
   for (const [c, k] of [["#fff", 8], ["#000", 3.4]]) {
     for (const x of [18, 66]) add($("bike"), "circle", { cx: x, cy: 30, r: 14, stroke: c, "stroke-width": k });
     add($("bike"), "path", { d: bike, stroke: c, "stroke-width": k });
   }
   for (const x of [18, 66]) add($("bike"), "circle", { cx: x, cy: 30, r: 2, fill: "#000" });
-  const g = $("caption"), t = "NEXT WORLDTOUR RACES", probe = add(g, "text", { "letter-spacing": 1.2 }, t); let f = 30, len;
-  do { probe.setAttribute("font-size", --f); len = probe.getComputedTextLength(); } while (len > 192);  // as big as will fit
+  const g = $("caption"), t = "NEXT WORLDTOUR RACES", probe = add(g, "text", { "letter-spacing": 1.2 }, t); let f = 34, len;
+  do { probe.setAttribute("font-size", --f); len = probe.getComputedTextLength(); } while (len > 480);  // as big as will fit
   probe.remove();
   const box = (o, a) => add(g, "path", { d: `M${o + 4} ${o}h${len + 14}l-4 33h${-len - 14}z`, ...a });
   box(3, { stroke: "#fff", "stroke-width": 2 }); box(0, { stroke: "#fff", "stroke-width": 3 });

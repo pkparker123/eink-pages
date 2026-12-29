@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, aircraft over the house (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, the snow in Morzine and Avoriaz, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, aircraft over the house (once it has `home_map.h`), Spotify (once you've signed in), the next cycling races, the snow in Morzine and Avoriaz, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -90,7 +90,7 @@ GitHub gathers the figures every three hours, so nothing needs setting up. Open 
 
 ## Turning on Spotify
 
-The music page shows the song that's playing and the three before it. The display asks Spotify directly, so what you play is never published. You need Spotify Premium.
+The music page shows the song that's playing and the eight before it, across the whole screen. The display asks Spotify directly, so what you play is never published. You need Spotify Premium.
 
 1. In the [Spotify dashboard](https://developer.spotify.com/dashboard), create an app. Set the Redirect URI to `http://127.0.0.1:8888/callback` and tick **Web API**.
 2. On a Mac, open Terminal, type `bash ` with a space after it, drag `tools/spotify_sign_in.sh` onto the window and press Return. Follow what it says. It asks only for permission to read what you're playing and have played.
@@ -98,7 +98,7 @@ The music page shows the song that's playing and the three before it. The displa
 
 Spotify ends every sign-in after six months. When the page says "Please sign in again", repeat steps 2 and 3. To cut the display off sooner, remove the app under **Manage apps** in your Spotify account.
 
-The page is drawn by `music.h`. After changing `pages/music/page.html`, run `python tools/make_music_art.py` and upload again.
+The page is drawn by `music.h`. After changing `pages/songs/page.html`, run `python tools/make_music_art.py` and upload again.
 
 ## If something goes wrong
 
@@ -157,7 +157,7 @@ Today and tomorrow are two separate pages, each from midnight to midnight. They 
 
 ## WorldTour cycling
 
-This page lists the next six days of racing in the men's UCI WorldTour. Each stage of a longer race counts as one.
+This page lists the next twelve days of racing in the men's UCI WorldTour. Each stage of a longer race counts as one.
 
 - Each time GitHub makes the pages, `pages/racing/update.py` reads the calendar and any published stages from [Wikipedia](https://en.wikipedia.org/wiki/2027_UCI_World_Tour) (CC BY-SA 4.0). Until a route is there, the page says "route to come".
 - If Wikipedia can't be reached, or its answer looks wrong, the copy in `races.json` is used. You can add stages there by hand too: that's where the 2027 Tour Down Under's came from, using its [official site](https://tourdownunder.com.au/race/mens/stages).

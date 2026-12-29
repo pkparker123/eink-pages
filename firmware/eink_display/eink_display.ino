@@ -227,6 +227,7 @@ uint32_t lookForPlanes() {
         String text = http.getString();
         now = time(nullptr);
         xSemaphoreTake(planeLock, portMAX_DELAY);
+        watcher.watching(now);
         total = readPlanes(text.c_str(), [&](const Plane& p) {
           if (watcher.see(p, now)) changed = true;
         });
@@ -606,6 +607,8 @@ void draw(bool clean) {
   if (!screenCount) return;
   Entry& s = screens[current];
   memcpy(frame, findSlot(s.id), SCREEN_BYTES);
+  halfAt = HALF_X;          // start each page afresh: whatever drew last may have used the left half,
+  drawWidth = HALF_W;       // or the whole screen
   if (!strcmp(s.live, "clock") && facesReady) drawClock(frame, faces, clockFace(time(nullptr)));
   tidesMissing = false;
   if (!strcmp(s.live, "tides")) { tidesMissing = !addTides(frame); lastTides = millis(); }
@@ -623,7 +626,7 @@ void draw(bool clean) {
     drawWeather(frame, weather, time(nullptr), s.live, HOME_NAME);
   }
 #endif
-  musicShowing = !strcmp(s.live, "music");
+  musicShowing = !strcmp(s.live, "songs");
   if (musicShowing) {
     if (!musicAt || millis() - musicAt > 2 * MUSIC_EVERY_SEC * 1000) lookForMusic();  // don't show an old song first
     static Music copy;
@@ -632,7 +635,7 @@ void draw(bool clean) {
     copy = music;
     MusicState state = musicState;
     xSemaphoreGive(musicLock);
-    drawMusic(frame, copy, state);
+    drawSongs(frame, copy, state);
   }
   powerShowing = !strcmp(s.live, "power");
   if (powerShowing) {
@@ -720,7 +723,8 @@ bool wanted(const Entry& e) {
 #endif
   if (!strcmp(e.live, "power")) return strlen(OCTOPUS_API_KEY) && strlen(OCTOPUS_ACCOUNT);
   if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME);
-  if (!strcmp(e.live, "music")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
+  if (!strcmp(e.live, "music")) return false;                        // the older half page, now replaced by "songs"
+  if (!strcmp(e.live, "songs")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
 }
 
@@ -896,7 +900,7 @@ void loop() {
     if (planesChanged && !strcmp(screens[current].live, "sky")) draw(false);
 #endif
     if (powerChanged && !strcmp(screens[current].live, "power")) draw(false);
-    if (musicChanged && !strcmp(screens[current].live, "music")) draw(false);
+    if (musicChanged && !strcmp(screens[current].live, "songs")) draw(false);
     if (!strcmp(screens[current].live, "guest") && millis() - lastChange >= GUEST_FOR_MIN * MINUTE) {
       moveTo(0);
       lastChange = millis();

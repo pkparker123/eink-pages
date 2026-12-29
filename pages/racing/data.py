@@ -1,10 +1,10 @@
-"""Works out the next six days of men's WorldTour racing from races.json."""
+"""Works out the next twelve days of men's WorldTour racing from races.json."""
 import json
 from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
 
-ROWS = 6
+ROWS = 12
 SHORT = {"Cadel Evans Great Ocean Road Race": "Cadel Evans Road Race", "Grand Prix Cycliste de Québec": "GP de Québec",
          "Grand Prix Cycliste de Montréal": "GP de Montréal"}
 

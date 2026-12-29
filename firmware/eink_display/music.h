@@ -1,11 +1,11 @@
-// Reads Spotify's answers and draws the song that's on, and the three before it, on the right half of a screen.
+// Reads Spotify's answers and draws the song that's on, and the eight before it, across the whole screen.
 // Plain C++, so it runs the same on the display and in the desktop test.
 #pragma once
 #include "tides.h"
 #include "song_glyphs.h"
 #include "music_art.h"
 
-const int EARLIER = 3, KNOWN = 6;
+const int EARLIER = 8, KNOWN = 12;
 struct Song { char name[128], artist[128]; };
 struct Music {
   bool playing;             // is the top song on now, or is it the last one played?
@@ -320,16 +320,21 @@ static void oneLine(uint8_t* b, const char* name, int k, int x, int y, int room,
 }
 
 // ---- the page --------------------------------------------------------------
-void drawMusic(uint8_t* b, const Music& m, MusicState state) {
+void drawSongs(uint8_t* b, const Music& m, MusicState state) {
   const uint8_t* art = state == MUSIC_OK && m.playing ? ART_PLAYING : ART_LAST;
-  for (int y = 0; y < SCREEN_H; y++) for (int x = 1; x < HALF_W; x++) px(b, x, y, art[y * 50 + x / 8] & (128 >> (x % 8)));
+  memcpy(b, art, SCREEN_BYTES);
+  halfAt = 0;
+  drawWidth = SCREEN_W;
   if (state == MUSIC_OK && m.count) {
-    fitText(b, m.song[0].name, 14, 59, 364, 50, 2, 44, 21, false);
-    fitText(b, m.song[0].artist, 14, 111, 364, 27, 1, 25, 18, true);
+    fitText(b, m.song[0].name, 146, 48, 630, 38, 1, 36, 21, false);
+    fitText(b, m.song[0].artist, 146, 84, 630, 25, 1, 25, 18, true);
     for (int i = 1; i < m.count; i++) {
-      oneLine(b, m.song[i].name, 5, 42, 108 + i * 41, 338, false);
-      oneLine(b, m.song[i].artist, 6, 42, 126 + i * 41, 338, false);
+      int x = i <= 4 ? 40 : 436, y = 119 + (i - 1) % 4 * 38;
+      oneLine(b, m.song[i].name, 5, x, y + 1, 340, false);
+      oneLine(b, m.song[i].artist, 6, x, y + 18, 340, false);
     }
+    drawWidth = HALF_W;
+    halfAt = HALF_X;
     return;
   }
   static const char* const SAY[][2] = {
@@ -338,8 +343,8 @@ void drawMusic(uint8_t* b, const Music& m, MusicState state) {
     {"Please sign in again", "Spotify asks for this every six months"},
     {"Check your Spotify keys", "Look at the ID and secret in secrets.h"},
     {"Spotify said no", "Check your Premium and your app's settings"}};
-  box(b, 4, 54, 385, 215, false);
-  box(b, 8, 58, 377, 207, true);
-  fitText(b, SAY[state][0], 26, 92, 344, 80, 2, 44, 25, false);
-  fitText(b, SAY[state][1], 26, 180, 344, 50, 2, 21, 18, false);
+  fitText(b, SAY[state][0], 146, 48, 630, 38, 1, 36, 21, false);
+  fitText(b, SAY[state][1], 146, 84, 630, 25, 1, 21, 18, true);
+  drawWidth = HALF_W;
+  halfAt = HALF_X;
 }
