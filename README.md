@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military aircraft (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, the snow in Morzine and Avoriaz, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, aircraft over the house (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, the snow in Morzine and Avoriaz, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -133,13 +133,15 @@ GitHub remakes the pages every three hours and prepares 35 days ahead. It stops 
 
 Dates were checked against a 2021 copy of [Wikidata](https://www.wikidata.org), which is free to reuse.
 
-## Military aircraft today
+## Aircraft over the house
 
-The display looks for military aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. Each aircraft is listed once a day, with its tail number, type, heading and the time of its latest pass. "X3" means it has been over three times.
+The display looks for aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. The map shows where each one came closest, with three numbered lists: airliners, military and emergency services. Private aircraft get a small symbol and no number. "X3" means it has been over three times today.
 
+- Airline routes and helicopter owners come from [hexdb.io](https://hexdb.io), which is free for personal use. It is only told the flight's name or the aircraft's number. Routes are looked up by flight name, so a few will be wrong or missing. Any that wouldn't pass near here are ignored.
+- Aircraft don't say where they came from, so for military and emergency aircraft the page gives the direction they first appeared from, or "Exeter Airport". Air ambulances also show their area when it's known.
 - Home's position and the map around it live in `home_map.h`, next to `secrets.h`. GitHub is told to ignore that file, because it shows where you live. Without it, this screen is left out.
 - The display asks about a wide circle around a rounded-off spot, so adsb.fi isn't told where home is.
-- Many military aircraft don't broadcast their position, so some will be missed.
+- Some aircraft, especially military and police, don't broadcast their position, so some will be missed.
 - The code is in `planes.h`. `NEAR_KM` sets how close counts, and `LOOK_EVERY_SEC` in `eink_display.ino` sets how often it looks.
 
 The map is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright) data.

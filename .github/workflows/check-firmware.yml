@@ -33,7 +33,7 @@ jobs:
         run: |
           python3 - <<'PY'
           with open("firmware/eink_display/home_map.h", "w") as f:
-              f.write("#pragma once\n#define HOME_LAT 50.7\n#define HOME_LON -3.5\n#define HOME_NAME \"Home\"\n")
-              f.write("static const uint8_t HOME_MAP[] = {" + ",".join(["255"] * (23 * 177)) + "};\n")
+              f.write("#pragma once\n#define HOME_LAT 50.7\n#define HOME_LON -3.5\n#define HOME_NAME \"Home\"\n#define HOME_SKY_MAP\n")
+              f.write("static const uint8_t HOME_SKY[] = {" + ",".join(["255"] * (43 * 245)) + "};\n")
           PY
           arduino-cli compile --fqbn "$BOARD" firmware/eink_display

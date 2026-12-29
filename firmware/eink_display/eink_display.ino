@@ -39,6 +39,9 @@
 #endif
 #if __has_include("home_map.h")
 #include "home_map.h"   // private: where home is, and the map around it
+#ifndef HOME_SKY_MAP
+#error "This needs the new home_map.h as well. Copy all the files from the latest download."
+#endif
 #include "planes.h"
 #include "plane_certs.h"
 #define WATCH_PLANES
@@ -117,7 +120,7 @@ struct UseNet {
 };
 
 #ifdef WATCH_PLANES
-// ---- military aircraft ----------------------------------------------------
+// ---- aircraft overhead -------------------------------------------------------
 // Looking happens in the background, so the dial and clock carry on as normal.
 SemaphoreHandle_t planeLock;
 Watcher watcher(HOME_LAT, HOME_LON);
@@ -129,18 +132,70 @@ uint32_t lastLook = 0;
 void savePlanes() {
   Preferences store;
   if (!store.begin("planes", false)) return;
-  store.putBytes("log", &watcher.log, sizeof(Log));
+  if (store.isKey("log")) store.remove("log");   // from before the page showed every aircraft
+  store.putBytes("sky", &watcher.log, sizeof(Log));
   store.end();
 }
 void loadPlanes() {
   Preferences store;
   if (!store.begin("planes", true)) return;
-  Log old;
-  if (store.getBytesLength("log") == sizeof(Log) && store.getBytes("log", &old, sizeof(Log)) == sizeof(Log) &&
+  static Log old;                           // big, so kept off the stack
+  if (store.getBytesLength("sky") == sizeof(Log) && store.getBytes("sky", &old, sizeof(Log)) == sizeof(Log) &&
       old.count >= 0 && old.count <= MAX_PASSES) watcher.log = old;
   store.end();
 }
 
+// Asks hexdb.io about one new pass: an airliner's route, or who owns something unexplained.
+// It hears only the flight's name or the aircraft's number, never where home is.
+bool askAboutPass() {
+  static uint32_t waitUntil = 0;
+  if (waitUntil && (int32_t)(millis() - waitUntil) < 0) return false;
+  char hex[8], flight[10];
+  bool route;
+  xSemaphoreTake(planeLock, portMAX_DELAY);
+  Pass* p = watcher.toAsk();
+  if (p) { strcpy(hex, p->hex); strcpy(flight, p->flight); route = p->kind == AIRLINER && *p->who && *p->flight; }
+  xSemaphoreGive(planeLock);
+  if (!p) return false;
+  int code = -1;
+  String text;
+  {
+    UseNet hold;
+    WiFiClientSecure net;
+    net.setCACert(PLANE_CERTS);
+    HTTPClient http;
+    http.setTimeout(8000);
+    http.setUserAgent("eink-pages home display (github.com/pkparker123/eink-pages)");
+    if (http.begin(net, String("https://hexdb.io/api/v2/") + (route ? "routes/" : "aircraft/") + (route ? flight : hex))) {
+      code = http.GET();
+      if (code == 200) text = http.getString();
+      http.end();
+    }
+  }
+  bool changed = false;
+  xSemaphoreTake(planeLock, portMAX_DELAY);
+  for (int i = 0; i < watcher.log.count; i++) {                    // the list may have moved on while we waited
+    Pass& q = watcher.log.pass[i];
+    if (strcmp(q.hex, hex) || strcmp(q.flight, flight) || q.asked >= 3) continue;
+    if (code == 200 && route) { readRoute(text.c_str(), HOME_LAT, HOME_LON, q); q.asked = 9; }
+    else if (code == 200) {
+      char owner[64] = "";
+      walkJson(text.c_str(), [&](const char* path, const char* v) { if (!strcmp(path, "registered_owner")) copyText(owner, sizeof owner, v); });
+      Kind was = q.kind;
+      bool needsRoute = q.kind == AIRLINER && !*q.who;
+      useOwner(q, owner);
+      if (q.kind != was) { watcher.log.total[was]--; watcher.log.total[q.kind]++; }
+      q.asked = needsRoute && *q.flight ? 0 : 9;                   // now we know the airline, ask for the route too
+    } else if (code == 404) {
+      if (q.kind == AIRLINER && !*q.who) copyText(q.who, sizeof q.who, q.flight);
+      q.asked = 9;
+    } else q.asked++;
+    changed = true;
+  }
+  xSemaphoreGive(planeLock);
+  if (code != 200 && code != 404) waitUntil = millis() + (code == 429 || code == 403 ? 3600000UL : 60000UL);
+  return changed;
+}
 // Returns how many seconds to wait before looking again.
 uint32_t lookForPlanes() {
   static int failures = 0;
@@ -173,7 +228,6 @@ uint32_t lookForPlanes() {
         now = time(nullptr);
         xSemaphoreTake(planeLock, portMAX_DELAY);
         total = readPlanes(text.c_str(), [&](const Plane& p) {
-          Serial.printf("Planes: %s %s, heading %d\n", p.tail, p.type, p.heading);
           if (watcher.see(p, now)) changed = true;
         });
         xSemaphoreGive(planeLock);
@@ -181,7 +235,13 @@ uint32_t lookForPlanes() {
       http.end();
     }
   }
-  if (changed) { savePlanes(); planesChanged = true; }
+  if (total >= 0 && WiFi.status() == WL_CONNECTED && askAboutPass()) changed = true;
+  // The display's memory wears a little with each save, so wait at least five minutes between them.
+  static uint32_t savedAt = 0;
+  static bool unsaved = false;
+  unsaved = unsaved || changed;
+  if (unsaved && (!savedAt || millis() - savedAt > 5 * 60000)) { savePlanes(); savedAt = millis(); unsaved = false; }
+  if (changed) planesChanged = true;
   if (total < 0) {
     if (failures < 6) failures++;
     Serial.printf("Planes: answer %d\n", code);
@@ -550,13 +610,13 @@ void draw(bool clean) {
   tidesMissing = false;
   if (!strcmp(s.live, "tides")) { tidesMissing = !addTides(frame); lastTides = millis(); }
 #ifdef WATCH_PLANES
-  if (!strcmp(s.live, "planes")) {
+  if (!strcmp(s.live, "sky")) {
     planesChanged = false;
     xSemaphoreTake(planeLock, portMAX_DELAY);
     planeLog = watcher.log;
     xSemaphoreGive(planeLock);
-    if (strcmp(planeLog.day, today)) planeLog.count = 0;
-    drawPlanes(frame, planeLog, HOME_MAP, planesOk);
+    if (strcmp(planeLog.day, today)) memset(&planeLog, 0, sizeof planeLog);
+    drawSky(frame, planeLog, HOME_SKY, planesOk);
   }
   if (isWeather(s.live)) {
     getWeather();
@@ -654,8 +714,9 @@ bool online() {
 bool timeKnown() { return time(nullptr) > 1766000000; }
 
 bool wanted(const Entry& e) {
+  if (!strcmp(e.live, "planes")) return false;                       // the older page, now replaced by "sky"
 #ifndef WATCH_PLANES
-  if (!strcmp(e.live, "planes") || isWeather(e.live)) return false;  // these need the private home_map.h
+  if (!strcmp(e.live, "sky") || isWeather(e.live)) return false;     // these need the private home_map.h
 #endif
   if (!strcmp(e.live, "power")) return strlen(OCTOPUS_API_KEY) && strlen(OCTOPUS_ACCOUNT);
   if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME);
@@ -832,7 +893,7 @@ void loop() {
       if (!strcmp(screens[current].live, "clock") || isWeather(screens[current].live) || !strcmp(screens[current].live, "power")) draw(false);
     }
 #ifdef WATCH_PLANES
-    if (planesChanged && !strcmp(screens[current].live, "planes")) draw(false);
+    if (planesChanged && !strcmp(screens[current].live, "sky")) draw(false);
 #endif
     if (powerChanged && !strcmp(screens[current].live, "power")) draw(false);
     if (musicChanged && !strcmp(screens[current].live, "music")) draw(false);
