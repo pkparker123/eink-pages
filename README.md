@@ -55,7 +55,7 @@ Everything here is public, so don't add personal details to a page.
 | Menu | Check for new pages now |
 | Exit | Back to the first screen |
 
-The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military aircraft (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
+The screens are the clock, the weather (once it has `home_map.h`), the tides (once they're turned on), famous birthdays, military aircraft (once it has `home_map.h`) Spotify (once you've signed in), the next cycling races, the snow in Morzine and Avoriaz, your electricity (once it's turned on) and the guest Wi-Fi code (once it's set up).
 
 ## Turning on the tides
 
@@ -83,6 +83,10 @@ For Octopus Energy customers with a smart meter. It shows what each hour of yest
 2. Put the key and your account number (it starts `A-`) in the two `OCTOPUS` lines in `secrets.h`, then upload `eink_display.ino` again.
 
 The key works like a password, so never share it. Octopus usually has a day's readings the day after. With an Octopus Home Mini, today's are shown as well. Costs are worked out from Octopus's prices and may differ slightly from your bill. Meters with separate day and night readings aren't covered.
+
+## Snow in Morzine and Avoriaz
+
+GitHub gathers the figures every three hours, so nothing needs setting up. Open lifts, runs and avalanche risk come from [LiftRadar](https://liftradar.eu) (CC BY 4.0), snow depths and fresh snow from [Météo-France](https://meteo.data.gouv.fr) (Licence Ouverte 2.0), and the forecast from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Météo-France's figures are usually a day or two behind, so each depth shows its date. Morzine has no measuring point: its upper depth comes from Les Gets, next door, and the village depth is an estimate. "Snow, likely" is a guess from recent weather. Always check the resort's own report before you ski.
 
 ## Turning on Spotify
 
@@ -119,7 +123,7 @@ If the power goes off, the last picture stays on the screen, so the clock will b
 - Commit the change to the `main` branch. Once the Action finishes, press **Menu** on the display. A change can take up to ten minutes to come through.
 - To preview on your computer: `pip install -r requirements.txt`, then `playwright install chromium`, then `python preview.py date`.
 
-GitHub remakes the pages every six hours and prepares 35 days ahead. It stops doing this after about 60 days without any changes to the repository. If you get an email about it, press **Enable workflow** in the Actions tab.
+GitHub remakes the pages every three hours and prepares 35 days ahead. It stops doing this after about 60 days without any changes to the repository. If you get an email about it, press **Enable workflow** in the Actions tab.
 
 ## Famous birthdays
 

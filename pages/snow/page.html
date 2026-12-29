@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bangers; src: url(bangers.woff2); }
+  @font-face { font-family: Small; src: url(dejavu.woff2); }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; font-family: Bangers; }
+</style>
+<!-- {{TODAY}} -->
+<svg width="792" height="272" viewBox="0 0 792 272" xmlns="http://www.w3.org/2000/svg"></svg>
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+const NS = "http://www.w3.org/2000/svg", D = JSON.parse(document.getElementById("data").textContent), svg = document.querySelector("svg");
+const add = (tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+const box = (x, y, width, height, fill = "#000") => add("rect", { x, y, width, height, fill });
+// Lettering that shrinks until it fits. "anchor" is start, middle or end.
+const say = (t, x, y, size, a = {}, room = 999) => {
+  const e = add("text", { x, y, "font-size": size, "letter-spacing": size * .035, ...a }, t);
+  while (e.getComputedTextLength() > room && size > 9) e.setAttribute("font-size", size -= .5);
+  return e.getComputedTextLength();
+};
+const small = (t, x, y, a = {}, room = 999) => say(t, x, y, 12, { "font-family": "Small", "font-weight": 700, "letter-spacing": 0, ...a }, room);
+const flake = (x, y, r, w = 1.6, stroke = "#fff") => { let d = ""; for (let i = 0; i < 3; i++) { const c = Math.cos(i * Math.PI / 3 + .52) * r, s = Math.sin(i * Math.PI / 3 + .52) * r; d += `M${x - c} ${y - s}L${x + c} ${y + s}`; } add("path", { d, stroke, "stroke-width": w }); };
+Promise.all([document.fonts.load("40px Bangers"), document.fonts.load("700 12px Small")]).then(() => {
+  const W = 262;
+  D.resorts.forEach((r, n) => {
+    const X = n * (W + 2);
+    box(X, 0, W, 27);
+    say(r.name, X + 8, 22, 25, { fill: "#fff", "letter-spacing": 1.4 });
+    say(r.status === "open" ? "Open" : r.status === "closed" ? "Closed" : "No report", X + W - 8, 20, 18, { fill: "#fff", "text-anchor": "end" });
+    // The sky, dotted, and a mountain with the snow depth near its top and at its foot.
+    let d = "";
+    for (let y = 30, k = 0; y < 142; y += 4, k++) for (let x = X + (k % 2) * 4; x < X + W; x += 8) { const q = Math.max(0, 1 - (y - 26) / 104) * 2.5; if (q > .6) d += `M${x - q} ${y}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`; }
+    add("path", { d });
+    box(X, 25, W, 2);
+    const peak = n ? "M0 143L34 101L52 112L96 58L112 75L128 64L176 118L196 104L230 131L262 118V143Z" : "M0 143L22 119L44 128L104 44L122 66L136 54L186 112L204 98L236 128L262 112V143Z";
+    add("path", { d: peak, transform: `translate(${X} 0)`, fill: "#fff", stroke: "#000", "stroke-width": 3, "stroke-linejoin": "round" });
+    const shade = n ? "M96 58L88 84L98 96L86 118L104 143H176L150 112L128 64L112 75Z" : "M104 44L94 78L106 92L92 118L110 143H190L160 106L136 54L122 66Z";
+    d = ""; for (let i = -150; i < 300; i += 6) d += `M${i} 143L${i + 110} 33`;
+    const id = "c" + n, clip = add("clipPath", { id }); const cp = document.createElementNS(NS, "path"); cp.setAttribute("d", shade); clip.appendChild(cp);
+    const g = add("g", { transform: `translate(${X} 0)` }); const h = document.createElementNS(NS, "path"); h.setAttribute("d", d); h.setAttribute("stroke", "#000"); h.setAttribute("stroke-width", "1.3"); h.setAttribute("clip-path", `url(#${id})`); g.appendChild(h);
+    const sign = (s, x, y, label) => {
+      box(x, y, 124, 46); box(x + 2, y + 2, 120, 42, "#fff");
+      small(label + (s ? ` ${s.m} m` : ""), x + 62, y + 13, { "text-anchor": "middle" }, 114);
+      if (!s) return say("No figure", x + 62, y + 36, 19, { "text-anchor": "middle" });
+      const w = say(`${s.cm} cm`, x + 5, y + 40, 26);
+      add("text", { x: x + 119, y: y + 38, "font-size": s.day === "estimate" ? 9.5 : 11, "font-family": "Small", "font-weight": 700, "text-anchor": "end" }, s.day);
+    };
+    sign(r.top, X + 134, 32, "Upper"); sign(r.base, X + 6, 93, "Resort");
+    box(X, 142, W, 2);
+    // Lifts, the state of the snow, and how long since it last snowed.
+    const count = (c, x, word) => { const w = r.status === "old" || c.open == null ? say("?", x, 172, 27) : say(`${c.open}/${c.total}`, x, 172, 27); say(word, x + w + 5, 171, 15); };
+    count(r.lifts, X + 8, "lifts"); count(r.slopes, X + 124, "runs open");
+    box(X + 8, 179, W - 16, 1);
+    const line = (y, t, v, note) => { small(t, X + 8, y); const w = say(v, X + 84, y + 2, 20, {}, W - 90 - (note ? 60 : 0)); if (note) small(note, X + 84 + w + 7, y); };
+    line(198, r.guess ? "Snow, likely" : "Snow", r.surface);
+    line(221, "Last snow", r.last ? r.last.when : r.status === "old" ? "Not known" : "Not lately", r.last ? `${r.last.cm} cm` : "");
+    small(n ? "Upper depth and snow are from Les Gets, next door" : "Depths measured by Météo-France", X + 8, 239, { "font-size": 10.5 }, W - 16);
+    box(X + W, 0, 2, 272);
+  });
+  // Along the bottom left: the general picture.
+  box(0, 245, 526, 27);
+  const risk = D.risk ? `Avalanche risk ${D.risk}` : "";
+  small([...D.general, risk && risk + "."].filter(Boolean).join("  ") || "Waiting for new figures", 263, 263, { fill: "#fff", "text-anchor": "middle", "font-size": 13 }, 512);
+
+  // The next snow, and the week ahead.
+  const X = 528, R = 264;
+  box(X, 0, R, 27); say("Next snow", X + 8, 22, 25, { fill: "#fff", "letter-spacing": 1.4 });
+  small("Avoriaz 1,800 m", X + R - 8, 18, { fill: "#fff", "text-anchor": "end" });
+  box(X, 27, R, 64);
+  let d = ""; for (let y = 31, k = 0; y < 92; y += 6, k++) for (let x = X + (k % 2) * 6; x < X + R + 4; x += 12) d += `M${x - 1} ${y}a1 1 0 1 0 2 0a1 1 0 1 0 -2 0`;
+  add("path", { d, fill: "#fff" });
+  const edge = { fill: "#fff", stroke: "#000", "stroke-width": 7, "stroke-linejoin": "round", "paint-order": "stroke" };
+  if (D.next) {
+    for (const [x, y, r] of [[X + 18, 44, 9], [X + 246, 80, 7]]) { add("circle", { cx: x, cy: y, r: r + 3 }); flake(x, y, r); }
+    const w = say(`${D.next.cm} cm`, X + R - 12, 82, 42, { ...edge, "text-anchor": "end" });
+    say(D.next.when, X + 34, 55, 24, edge, R - w - 58);
+    say(D.next.now ? "in the next 24 hours" : D.next.full ? "in its first 24 hours" : "by the end of the week", X + 12, 80, 16, edge, R - w - 32);
+  } else say(D.days.length ? "None in the next week" : "Waiting for the forecast", X + R / 2, 67, 27, { ...edge, "text-anchor": "middle" }, R - 20);
+  box(X, 91, R, 2);
+  const BASE = 222, TOP = 128, most = Math.max(10, ...D.days.map(d => d.high)), step = R / 7;
+  small("cm each day", X + 8, 107); box(X + 98, 98, 10, 10); small("Avoriaz", X + 111, 107); add("rect", { x: X + 169.5, y: 98.5, width: 9, height: 9, fill: "#fff", stroke: "#000" }); small("Morzine village", X + 182, 107, {}, 78);
+  D.days.forEach((c, i) => {
+    const x = X + i * step, h = c.high / most * (BASE - TOP), l = c.low / most * (BASE - TOP), m = x + step / 2;
+    if (c.high) box(m - 14, BASE - h, 16, h);
+    if (c.low) add("rect", { x: m + 3, y: BASE - l + 1, width: 10, height: Math.max(0, l - 1), fill: "#fff", stroke: "#000", "stroke-width": 2 });
+    say(c.high || "0", m - 6, BASE - h - 4, 17, { "text-anchor": "middle" });
+    if (c.low) small(c.low, m + 8.5, BASE - l - 4, { "text-anchor": "middle", "font-size": 11 });
+    say(c.day, m, BASE + 18, 16, { "text-anchor": "middle" }, step - 2);
+  });
+  box(X + 4, BASE, R - 8, 2);
+  if (D.days.length) { const sum = k => D.days.reduce((a, c) => a + c[k], 0); box(X, 245, R, 27); say(`Week: Avoriaz ${sum("high")} cm, Morzine ${sum("low")} cm`, X + R / 2, 264, 17, { fill: "#fff", "text-anchor": "middle" }, R - 12); }
+  document.body.dataset.ready = "1";
+});
+</script>

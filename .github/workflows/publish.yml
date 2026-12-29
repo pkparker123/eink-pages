@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */3 * * *"
 permissions:
   contents: read
   pages: write
@@ -29,6 +29,9 @@ jobs:
       - run: playwright install --with-deps chromium
       - name: Look for new race routes (carries on without them if Wikipedia is busy)
         run: python pages/racing/update.py
+        continue-on-error: true
+      - name: Get the snow report (carries on with the last one if a source is down)
+        run: python pages/snow/update.py
         continue-on-error: true
       - run: python build.py
       - uses: actions/upload-pages-artifact@v5
