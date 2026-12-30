@@ -64,15 +64,13 @@ document.fonts.load("40px Bangers").then(() => {
   add(b, "path", { d: "M137 47H783V108H137Z", fill: "#fff", stroke: "#000", "stroke-width": 4 });
   add(b, "path", { d: "M137 84H783V108H137Z" });
   if (mode === "waiting") add(b, "text", { x: 460, y: 75, "font-size": 27, "letter-spacing": 1, "text-anchor": "middle" }, "Waiting for the display's new software");
-  // The songs before it: four down the left, then four down the right.
-  for (let i = 0; i < 8; i++) {
-    const x = i < 4 ? 6 : 402, y = 121 + (i % 4) * 38;
-    add(b, "path", { d: `M${x + 3} ${y + 2}H${x + 384}V${y + 36}H${x + 3}Z` });
-    add(b, "path", { d: `M${x} ${y}H${x + 381}V${y + 34}H${x}Z`, fill: "#fff", stroke: "#000", "stroke-width": 2.5 });
-    add(b, "path", { d: `M${x} ${y}H${x + 30}L${x + 25} ${y + 34}H${x}Z` });
-    // Two arrows pointing back, as on a "previous" button.
-    add(b, "path", { d: `M${x + 12} ${y + 9.5}V${y + 24.5}L${x + 4} ${y + 17}ZM${x + 21} ${y + 9.5}V${y + 24.5}L${x + 13} ${y + 17}Z`, fill: "#fff" });
-  }
+  // The songs before it: one list, newest at the top. The lines shrink on the way down, and the arrow points back in time.
+  add(b, "path", { d: "M9 121H789V271H9Z" });
+  add(b, "path", { d: "M6 118H786V268H6Z", fill: "#fff", stroke: "#000", "stroke-width": 2.5 });
+  add(b, "path", { d: "M6 118H36V268H6Z" });
+  add(b, "path", { d: "M17 127H26V238H33L21.5 260L10 238H17Z", fill: "#fff" });
+  let y = 118;
+  for (const h of [30, 27, 25, 24, 22]) add(b, "path", { d: `M44 ${y += h}H778v1H44Z` });
   document.body.dataset.ready = "1";
 });
 </script>

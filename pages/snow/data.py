@@ -25,6 +25,11 @@ def ago(day, today):
     return "Today" if n <= 0 else "Yesterday" if n == 1 else f"{n} days ago"
 
 
+def day_of(when):
+    d = datetime.fromisoformat(when).astimezone(PARIS)
+    return f"{d:%a} {d.day} {d:%b}"
+
+
 def last_snow(rows, hourly, today, made):
     """The latest day with at least 1 cm: measured where we can, or what has fallen since by the weather model.
     Forecast snow never counts."""
@@ -98,7 +103,7 @@ def get_data(now=None):
         text, guess = surface(condition, last, daily, today, old)
         last = None if old else last
         return {"name": name, "top": top, "base": base, "last": last, "surface": text, "guess": guess, "lifts": r["lifts"], "slopes": r["slopes"],
-                "status": "old" if old else r["status"]}
+                "status": "old" if old else r["status"], "day": day_of(r["at"])}
 
     made = datetime.fromisoformat(raw["forecast"]["at"]).astimezone(PARIS)
     village = low["current"].get("snow_depth") if (now - made).total_seconds() < 40 * 3600 else None
@@ -129,4 +134,4 @@ def get_data(now=None):
     risk = lifts["avoriaz"]["avalanche"]
     return {"TODAY": f"{now:%a %-d %b}", "DATA": json.dumps({
         "resorts": [avoriaz, morzine], "days": days, "next": next_snow(high["hourly"], now), "general": general,
-        "risk": f"{risk} of 5, {RISK[risk]}" if risk in RISK and avoriaz["status"] != "old" else "", "made": f"{made:%a %-d %b}, {made:%H:%M}"}, ensure_ascii=False)}
+        "risk": f"{risk} of 5, {RISK[risk]}" if risk in RISK and avoriaz["status"] != "old" else "", "made": day_of(raw["forecast"]["at"])}, ensure_ascii=False)}

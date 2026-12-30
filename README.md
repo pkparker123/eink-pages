@@ -77,12 +77,12 @@ Anyone who can see or photograph the screen can join, so it won't show your main
 
 ## Turning on the electricity page
 
-For Octopus Energy customers with a smart meter. It shows what each hour of yesterday and today used and cost, with your tariff's prices. The display asks Octopus directly, so your use and costs are never published.
+For Octopus Energy customers with a smart meter. It shows what each hour used and cost on the last two days that have figures, with your tariff's prices. The display asks Octopus directly, so your use and costs are never published.
 
 1. On the [Octopus website](https://octopus.energy), open **Personal details**, then **Developer settings**, then **API access**, and copy the key.
 2. Put the key and your account number (it starts `A-`) in the two `OCTOPUS` lines in `secrets.h`, then upload `eink_display.ino` again.
 
-The key works like a password, so never share it. Octopus usually has a day's readings the day after. With an Octopus Home Mini, today's are shown as well. Costs are worked out from Octopus's prices and may differ slightly from your bill. Meters with separate day and night readings aren't covered.
+The key works like a password, so never share it. Octopus usually has a day's readings the day after. If they're late, the page shows the latest two days it has, up to a week back. With an Octopus Home Mini, today is shown as well. Costs are worked out from Octopus's prices and may differ slightly from your bill. Meters with separate day and night readings aren't covered.
 
 ## Snow in Morzine and Avoriaz
 
@@ -90,7 +90,7 @@ GitHub gathers the figures every three hours, so nothing needs setting up. Open 
 
 ## Turning on Spotify
 
-The music page shows the song that's playing and the eight before it, across the whole screen. The display asks Spotify directly, so what you play is never published. You need Spotify Premium.
+The music page shows the song that's playing and the six before it, newest first, across the whole screen. The display asks Spotify directly, so what you play is never published. You need Spotify Premium.
 
 1. In the [Spotify dashboard](https://developer.spotify.com/dashboard), create an app. Set the Redirect URI to `http://127.0.0.1:8888/callback` and tick **Web API**.
 2. On a Mac, open Terminal, type `bash ` with a space after it, drag `tools/spotify_sign_in.sh` onto the window and press Return. Follow what it says. It asks only for permission to read what you're playing and have played.
@@ -157,7 +157,7 @@ Today and tomorrow are two separate pages, each from midnight to midnight. They 
 
 ## WorldTour cycling
 
-This page lists the next twelve days of racing in the men's UCI WorldTour. Each stage of a longer race counts as one.
+This page lists the next six days of racing, with the next six European races from the level below (the ProSeries) beside them in the men's UCI WorldTour. Each stage of a longer race counts as one.
 
 - Each time GitHub makes the pages, `pages/racing/update.py` reads the calendar and any published stages from [Wikipedia](https://en.wikipedia.org/wiki/2027_UCI_World_Tour) (CC BY-SA 4.0). Until a route is there, the page says "route to come".
 - If Wikipedia can't be reached, or its answer looks wrong, the copy in `races.json` is used. You can add stages there by hand too: that's where the 2027 Tour Down Under's came from, using its [official site](https://tourdownunder.com.au/race/mens/stages).

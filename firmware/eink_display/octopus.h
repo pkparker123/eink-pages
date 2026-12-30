@@ -1,4 +1,4 @@
-// Reads Octopus Energy's answers and draws yesterday's and today's electricity: what each hour used and cost.
+// Reads Octopus Energy's answers and draws the last two days that have figures: what each hour used and cost.
 // Plain C++, so it runs the same on the display and in the desktop test.
 #pragma once
 #include <initializer_list>
@@ -13,7 +13,7 @@ struct PowerDay {
   bool priced, whole;         // are all its prices known, and has every half hour arrived?
 };
 enum PowerState { POWER_WAITING, POWER_OK, POWER_OFFLINE, POWER_KEY, POWER_NO_METER };
-struct Power { PowerDay day[2]; char tariff[32]; bool live; };     // yesterday, today. live: is a Home Mini sending figures?
+struct Power { PowerDay day[2]; char tariff[32]; bool live; };     // the older day, then the newer. live: is a Home Mini sending figures?
 
 // ---- reading the answers -----------------------------------------------------
 // "2026-12-28T04:00:00Z" or "...+01:00" as seconds since 1970. 0 if it isn't a time.
@@ -116,7 +116,8 @@ static bool priceAt(const Prices& l, int64_t t, float& pence) {
   return false;
 }
 struct Used { int64_t at; float kwh; };
-const int MAX_USED = 110;
+const int LOOK_BACK = 7;                                        // days: figures can arrive late
+const int MAX_USED = (LOOK_BACK + 1) * 50;
 struct Uses { int n; Used u[MAX_USED]; };
 static void addUse(Uses& l, int64_t at, float kwh) {
   at -= at % 1800;
@@ -172,13 +173,20 @@ void buildDay(PowerDay& d, int64_t midnight, int64_t end, const Prices& prices, 
   if (end - midnight < 86400) { d.rate[2] = d.rate[1]; d.rate[3] = d.rate[1]; }   // the hour that the clocks skip
   d.whole = found == wanted_;
 }
-// After midnight, today becomes yesterday until fresh figures arrive.
-void rollOver(Power& p, int64_t now) {
-  int64_t today_ = midnightOf(now, 0), before = midnightOf(now, -1);
-  if (p.day[1].midnight == today_) return;
-  if (p.day[1].midnight == before) p.day[0] = p.day[1]; else { memset(&p.day[0], 0, sizeof p.day[0]); p.day[0].midnight = before; }
-  memset(&p.day[1], 0, sizeof p.day[1]);
-  p.day[1].midnight = today_;
+// Chooses the latest two days worth showing. Today counts only with a Home Mini, because the meter's own
+// figures come a day or more late. A day that has only partly arrived waits, unless there's nothing better.
+void pickDays(const Uses& uses, int64_t now, bool live, int64_t midnight[2]) {
+  int found[2], n = 0;
+  for (int pass = 0; pass < 3 && n < 2; pass++) for (int back = 0; back <= LOOK_BACK && n < 2; back++) {
+    if (n && found[0] == back) continue;
+    int64_t from = midnightOf(now, -back), to = midnightOf(now, 1 - back);
+    int have = 0, all = (int)((to - from) / 1800);
+    for (int i = 0; i < uses.n; i++) have += uses.u[i].at >= from && uses.u[i].at < to;
+    bool good = back ? have >= all - 4 : live && have;           // a meter can lose the odd half hour
+    if (pass == 0 ? good : pass == 1 ? have > 0 : back > 0) found[n++] = back;
+  }
+  if (found[0] < found[1]) { int t = found[0]; found[0] = found[1]; found[1] = t; }
+  for (int i = 0; i < 2; i++) midnight[i] = midnightOf(now, -found[i]);
 }
 
 // ---- drawing -------------------------------------------------------------------
@@ -209,18 +217,20 @@ static void drawPowerDay(uint8_t* b, const PowerDay& d, const PowerDay& other, c
   char s[64], m[24];
   time_t noon = (time_t)d.midnight + 43200;
   struct tm t = *localtime(&noon);
-  int x = 6 + songText(b, today_ ? "Today" : "Yesterday", 4, 6, -2, true) + 8;
-  snprintf(s, sizeof s, "%s %d %s", DAYS_[t.tm_wday % 7], t.tm_mday, MONTHS_[t.tm_mon % 12]);
+  static const char* const LONG_[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  int x = 6 + songText(b, today_ ? "Today" : LONG_[t.tm_wday % 7], 4, 6, -2, true) + 8;
+  if (today_) snprintf(s, sizeof s, "%s %d %s", DAYS_[t.tm_wday % 7], t.tm_mday, MONTHS_[t.tm_mon % 12]);
+  else snprintf(s, sizeof s, "%d %s", t.tm_mday, MONTHS_[t.tm_mon % 12]);
   songText(b, s, 6, x, 2, true);
   songText(b, "Electricity", 6, 390 - songText(b, "Electricity", 6, 0, 0, false, true), 2, true);
 
   // The day's cost, and what it's made of.
   float used = total(d.kwh, d.hours), use = total(d.pence, d.hours);
-  bool part = !today_ && !d.whole;                              // some of yesterday hasn't arrived
+  bool part = !today_ && !d.whole;                              // some of the day is missing
   if (d.hours && d.priced) {
     money(s, sizeof s, use + d.standing);
     x = 10 + songText(b, s, 1, 10, 23, false) + 10;
-    snprintf(s, sizeof s, today_ || part ? "%.1f kWh so far" : "%.1f kWh", used);
+    snprintf(s, sizeof s, today_ ? "%.1f kWh so far" : part ? "%.1f kWh, part day" : "%.1f kWh", used);
     songText(b, s, 5, x + (390 - x - songText(b, s, 5, 0, 0, false, true)) / 2, 25, false);
     money(m, sizeof m, use);
     snprintf(s, sizeof s, "Used %s + standing %.1fp", m, d.standing);
@@ -231,8 +241,7 @@ static void drawPowerDay(uint8_t* b, const PowerDay& d, const PowerDay& other, c
     fitText(b, "Prices aren't in yet", x, 30, 390 - x, 34, 1, 25, 18, false);
   } else {
     const char* why = state == POWER_KEY ? "Check your Octopus key" : state == POWER_NO_METER ? "No meter on this account" :
-                      state == POWER_OFFLINE ? "Can't reach Octopus" : state == POWER_WAITING ? "Asking Octopus..." :
-                      today_ ? "Today's use arrives tomorrow" : "Yesterday's use isn't in yet";
+                      state == POWER_OFFLINE ? "Can't reach Octopus" : state == POWER_WAITING ? "Asking Octopus..." : "No figures yet";
     fitText(b, why, 6, d.priced ? 25 : 31, 384, d.priced ? 24 : 34, 1, 25, 18, false);
     if (d.priced) {
       snprintf(s, sizeof s, "Standing charge %.1fp a day", d.standing);
@@ -291,7 +300,7 @@ static void drawPowerDay(uint8_t* b, const PowerDay& d, const PowerDay& other, c
     if (dear) box(b, cx - 9, BASE + 3, 18, 14, false);
     slimCentred(b, s, cx, BASE + 6, dear);
   }
-  if (!d.hours) fitText(b, today_ && state == POWER_OK ? "A Home Mini shows it live" : "I'll keep trying", 30, 160, 336, 50, 2, 25, 18, false);
+  if (!d.hours) fitText(b, "I'll keep trying", 30, 160, 336, 50, 2, 25, 18, false);
   box(b, X0, BASE, X1 - X0 + 1, 2, false);
 
   box(b, X0, RULER, X1 - X0 + 1, 2, false);
@@ -306,8 +315,11 @@ static void drawPowerDay(uint8_t* b, const PowerDay& d, const PowerDay& other, c
 void drawPower(uint8_t* b, const Power& p, PowerState state, int64_t now) {
   time_t t = (time_t)now;
   int hour = localtime(&t)->tm_hour;
-  drawPowerDay(b, p.day[0], p.day[1], p, state, hour, false, false);
-  drawPowerDay(b, p.day[1], p.day[0], p, state, hour, true, true);
+  static Power q;                                               // before the first answer, name the two days before today
+  q = p;
+  for (int i = 0; i < 2; i++) if (!q.day[i].midnight) q.day[i].midnight = midnightOf(now, i - 2);
+  int64_t today_ = midnightOf(now, 0);
+  for (int i = 0; i < 2; i++) drawPowerDay(b, q.day[i], q.day[1 - i], q, state, hour, q.day[i].midnight == today_, i);
   halfAt = HALF_X;
   for (int y = 0; y < SCREEN_H; y++) px(b, 0, y, y < 25), px(b, 1, y, y < 25);   // a line between the two halves
 }

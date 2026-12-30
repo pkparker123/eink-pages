@@ -1,11 +1,11 @@
-// Reads Spotify's answers and draws the song that's on, and the eight before it, across the whole screen.
+// Reads Spotify's answers and draws the song that's on, and the six before it, across the whole screen.
 // Plain C++, so it runs the same on the display and in the desktop test.
 #pragma once
 #include "tides.h"
 #include "song_glyphs.h"
 #include "music_art.h"
 
-const int EARLIER = 8, KNOWN = 12;
+const int EARLIER = 6, KNOWN = 12;
 struct Song { char name[128], artist[128]; };
 struct Music {
   bool playing;             // is the top song on now, or is it the last one played?
@@ -328,10 +328,12 @@ void drawSongs(uint8_t* b, const Music& m, MusicState state) {
   if (state == MUSIC_OK && m.count) {
     fitText(b, m.song[0].name, 146, 48, 630, 38, 1, 36, 21, false);
     fitText(b, m.song[0].artist, 146, 84, 630, 25, 1, 25, 18, true);
-    for (int i = 1; i < m.count; i++) {
-      int x = i <= 4 ? 40 : 436, y = 119 + (i - 1) % 4 * 38;
-      oneLine(b, m.song[i].name, 5, x, y + 1, 340, false);
-      oneLine(b, m.song[i].artist, 6, x, y + 18, 340, false);
+    // One list, newest at the top, in lettering that shrinks as the songs get older.
+    static const struct { int tall, name, artist; } ROW[EARLIER] = {{30, 4, 5}, {27, 4, 5}, {25, 5, 6}, {24, 5, 6}, {22, 6, 6}, {22, 6, 6}};
+    for (int i = 1, y = 118; i < m.count; y += ROW[i - 1].tall, i++) {
+      auto top = [&](int k) { return y + (ROW[i - 1].tall - SONG[k].size) / 2; };
+      oneLine(b, m.song[i].name, ROW[i - 1].name, 46, top(ROW[i - 1].name), 430, false);
+      oneLine(b, m.song[i].artist, ROW[i - 1].artist, 492, top(ROW[i - 1].artist), 286, false);
     }
     drawWidth = HALF_W;
     halfAt = HALF_X;

@@ -287,9 +287,21 @@ static void drawDay(uint8_t* b, const Weather& w, int64_t now, bool tomorrow_, b
   for (int i = 1; i <= HOURS; i++) {                            // write the amount on each peak
     float v = h[i].rain, before = i > 1 ? h[i - 1].rain : 0, after = i < HOURS ? h[i + 1].rain : 0;
     if (v < .1f || v < before || v <= after || i - last < 3) continue;
-    snprintf(s, sizeof s, v >= 9.95f ? "%.0fMM" : "%.1fMM", v);
+    snprintf(s, sizeof s, v >= 9.95f ? "%.0f" : "%.1f", v);
     note(b, s, (int)fminf(X1 - 20, fmaxf(X0 + 20, at(i - .5f))), R_BASE - (int)lroundf(v / scale * (R_BASE - R_TOP)) - 15, false, true);
     last = i;
+  }
+  if (last > 0) {                                               // say once what the numbers are, where the rain leaves most room
+    const char* key = "RAIN IN MM";
+    int wide = noteWidth(key) + 8, best = X0, least = 999;
+    for (int l = X0; l + wide <= X1; l += 4) {
+      int tall = 0;
+      for (int i = 1; i <= HOURS; i++) if (h[i].rain >= .05f && at(i) + 8 > l && at(i - 1) - 8 < l + wide) tall = (int)fmaxf(tall, h[i].rain / scale * (R_BASE - R_TOP) + 15);
+      if (tall < least) { least = tall; best = l; }
+    }
+    box(b, best - 1, R_TOP, wide + 2, 17, true);
+    box(b, best, R_TOP + 1, wide, 15, false);
+    note(b, key, best + wide / 2, R_TOP + 2, true, false);
   }
   if (rain < .1f) note(b, tomorrow_ ? "NO RAIN TOMORROW" : "NO RAIN TODAY", (X0 + X1) / 2, 200, false, true);
   box(b, X0, R_BASE, X1 - X0 + 1, 2, false);

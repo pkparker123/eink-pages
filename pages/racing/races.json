@@ -1,5 +1,15 @@
 {
  "credit": "Dates and stages from Wikipedia (CC BY-SA 4.0). Tour Down Under 2027 stages from tourdownunder.com.au.",
+ "extra_note": "Second-level races added by hand. Used only while Wikipedia doesn't list them.",
+ "extra": [
+  {
+   "name": "Volta Comunitat Valenciana",
+   "country": "ESP",
+   "from": "2027-02-03",
+   "to": "2027-02-07",
+   "article": "2027 Volta a la Comunitat Valenciana"
+  }
+ ],
  "races": [
   {
    "name": "Tour Down Under",
@@ -8,12 +18,12 @@
    "to": "2027-01-24",
    "article": "2027 Tour Down Under",
    "stages": [
-    { "date": "2027-01-19", "stage": "1", "start": "Henley Beach", "finish": "Gumeracha", "km": 165, "type": "" },
-    { "date": "2027-01-20", "stage": "2", "start": "Angaston", "finish": "Angaston", "km": 146, "type": "" },
-    { "date": "2027-01-21", "stage": "3", "start": "Lobethal", "finish": "Campbelltown", "km": 166, "type": "" },
-    { "date": "2027-01-22", "stage": "4", "start": "Glenelg", "finish": "Victor Harbor", "km": 145, "type": "" },
-    { "date": "2027-01-23", "stage": "5", "start": "Christies Beach", "finish": "Willunga Hill", "km": 116, "type": "" },
-    { "date": "2027-01-24", "stage": "6", "start": "Norwood", "finish": "Stirling", "km": 136, "type": "" }
+    { "date": "2027-01-19", "stage": "1", "start": "Henley Beach", "finish": "Gumeracha", "km": 165, "type": "hilly" },
+    { "date": "2027-01-20", "stage": "2", "start": "Angaston", "finish": "Angaston", "km": 146, "type": "hilly" },
+    { "date": "2027-01-21", "stage": "3", "start": "Lobethal", "finish": "Athelstone", "km": 166, "type": "hilly" },
+    { "date": "2027-01-22", "stage": "4", "start": "Glenelg", "finish": "Victor Harbor", "km": 145, "type": "hilly" },
+    { "date": "2027-01-23", "stage": "5", "start": "Christies Beach", "finish": "Willunga Hill", "km": 116, "type": "hilly" },
+    { "date": "2027-01-24", "stage": "6", "start": "Norwood", "finish": "Stirling", "km": 136, "type": "hilly" }
    ]
   },
   {
@@ -283,6 +293,358 @@
    "from": "2027-10-12",
    "to": "2027-10-17",
    "article": "2027 Tour of Guangxi"
+  }
+ ],
+ "second": [
+  {
+   "name": "Figueira Champions Classic",
+   "country": "POR",
+   "from": "2027-02-13",
+   "to": "2027-02-13",
+   "article": "2027 Figueira Champions Classic"
+  },
+  {
+   "name": "Clásica de Almería",
+   "country": "ESP",
+   "from": "2027-02-14",
+   "to": "2027-02-14",
+   "article": "2027 Clásica de Almería"
+  },
+  {
+   "name": "Vuelta a Andalucía",
+   "country": "ESP",
+   "from": "2027-02-17",
+   "to": "2027-02-21",
+   "article": "2027 Vuelta a Andalucía"
+  },
+  {
+   "name": "Volta ao Algarve",
+   "country": "POR",
+   "from": "2027-02-17",
+   "to": "2027-02-21",
+   "article": "2027 Volta ao Algarve"
+  },
+  {
+   "name": "Faun–Ardèche Classic",
+   "country": "FRA",
+   "from": "2027-02-27",
+   "to": "2027-02-27",
+   "article": "2027 Ardèche Classic"
+  },
+  {
+   "name": "Faun Drôme Classic",
+   "country": "FRA",
+   "from": "2027-02-28",
+   "to": "2027-02-28",
+   "article": "2027 La Drôme Classic"
+  },
+  {
+   "name": "Kuurne–Brussels–Kuurne",
+   "country": "BEL",
+   "from": "2027-02-28",
+   "to": "2027-02-28",
+   "article": "2027 Kuurne–Brussels–Kuurne"
+  },
+  {
+   "name": "Trofeo Laigueglia",
+   "country": "ITA",
+   "from": "2027-03-03",
+   "to": "2027-03-03",
+   "article": "2027 Trofeo Laigueglia"
+  },
+  {
+   "name": "Milano–Torino",
+   "country": "ITA",
+   "from": "2027-03-17",
+   "to": "2027-03-17",
+   "article": "2027 Milano–Torino"
+  },
+  {
+   "name": "Nokere Koerse",
+   "country": "BEL",
+   "from": "2027-03-17",
+   "to": "2027-03-17",
+   "article": "2027 Nokere Koerse"
+  },
+  {
+   "name": "GP de Denain",
+   "country": "FRA",
+   "from": "2027-03-18",
+   "to": "2027-03-18",
+   "article": "2027 Grand Prix de Denain"
+  },
+  {
+   "name": "Bredene Koksijde Classic",
+   "country": "BEL",
+   "from": "2027-03-19",
+   "to": "2027-03-19",
+   "article": "2027 Bredene Koksijde Classic"
+  },
+  {
+   "name": "GP Miguel Induráin",
+   "country": "ESP",
+   "from": "2027-04-03",
+   "to": "2027-04-03",
+   "article": "2027 GP Miguel Induráin"
+  },
+  {
+   "name": "Région Pays de la Loire Tour",
+   "country": "FRA",
+   "from": "2027-04-06",
+   "to": "2027-04-09",
+   "article": "2027 Région Pays de la Loire Tour"
+  },
+  {
+   "name": "Scheldeprijs",
+   "country": "BEL",
+   "from": "2027-04-07",
+   "to": "2027-04-07",
+   "article": "2027 Scheldeprijs"
+  },
+  {
+   "name": "Brabantse Pijl",
+   "country": "BEL",
+   "from": "2027-04-16",
+   "to": "2027-04-16",
+   "article": "2027 Brabantse Pijl"
+  },
+  {
+   "name": "Tour of the Alps",
+   "country": "ITA",
+   "from": "2027-04-19",
+   "to": "2027-04-23",
+   "article": "2027 Tour of the Alps"
+  },
+  {
+   "name": "Tour of Turkiye",
+   "country": "TUR",
+   "from": "2027-04-25",
+   "to": "2027-05-02",
+   "article": "2027 Presidential Cycling Tour of Turkiye"
+  },
+  {
+   "name": "GP du Morbihan",
+   "country": "FRA",
+   "from": "2027-05-08",
+   "to": "2027-05-08",
+   "article": "2027 Grand Prix du Morbihan"
+  },
+  {
+   "name": "Tro-Bro Léon",
+   "country": "FRA",
+   "from": "2027-05-09",
+   "to": "2027-05-09",
+   "article": "2027 Tro-Bro Léon"
+  },
+  {
+   "name": "Tour de Hongrie",
+   "country": "HUN",
+   "from": "2027-05-12",
+   "to": "2027-05-16",
+   "article": "2027 Tour de Hongrie"
+  },
+  {
+   "name": "Classique Dunkerque",
+   "country": "FRA",
+   "from": "2027-05-18",
+   "to": "2027-05-18",
+   "article": "2027 Classique Dunkerque"
+  },
+  {
+   "name": "Four Days of Dunkirk",
+   "country": "FRA",
+   "from": "2027-05-19",
+   "to": "2027-05-23",
+   "article": "2027 Four Days of Dunkirk"
+  },
+  {
+   "name": "Tour of Norway",
+   "country": "NOR",
+   "from": "2027-05-27",
+   "to": "2027-05-30",
+   "article": "2027 Tour of Norway"
+  },
+  {
+   "name": "Boucles de la Mayenne",
+   "country": "FRA",
+   "from": "2027-05-27",
+   "to": "2027-05-30",
+   "article": "2027 Boucles de la Mayenne"
+  },
+  {
+   "name": "Tour de Wallonie",
+   "country": "BEL",
+   "from": "2027-05-31",
+   "to": "2027-06-04",
+   "article": "2027 Tour de Wallonie"
+  },
+  {
+   "name": "Brussels Cycling Classic",
+   "country": "BEL",
+   "from": "2027-06-06",
+   "to": "2027-06-06",
+   "article": "2027 Brussels Cycling Classic"
+  },
+  {
+   "name": "Circuit Franco–Belge",
+   "country": "BEL",
+   "from": "2027-06-09",
+   "to": "2027-06-09",
+   "article": "2027 Circuit Franco–Belge"
+  },
+  {
+   "name": "Tour of Belgium",
+   "country": "BEL",
+   "from": "2027-06-16",
+   "to": "2027-06-20",
+   "article": "2027 Tour of Belgium"
+  },
+  {
+   "name": "Tour of Slovenia",
+   "country": "SLO",
+   "from": "2027-06-17",
+   "to": "2027-06-20",
+   "article": "2027 Tour of Slovenia"
+  },
+  {
+   "name": "Tour of Denmark",
+   "country": "DEN",
+   "from": "2027-07-28",
+   "to": "2027-08-01",
+   "article": "2027 Danmark Rundt"
+  },
+  {
+   "name": "Vuelta a Burgos",
+   "country": "ESP",
+   "from": "2027-08-03",
+   "to": "2027-08-07",
+   "article": "2027 Vuelta a Burgos"
+  },
+  {
+   "name": "Arctic Race of Norway",
+   "country": "NOR",
+   "from": "2027-08-12",
+   "to": "2027-08-15",
+   "article": "2027 Arctic Race of Norway"
+  },
+  {
+   "name": "Czech Tour",
+   "country": "CZE",
+   "from": "2027-08-12",
+   "to": "2027-08-15",
+   "article": "2027 Czech Tour"
+  },
+  {
+   "name": "Deutschland Tour",
+   "country": "GER",
+   "from": "2027-08-18",
+   "to": "2027-08-22",
+   "article": "2027 Deutschland Tour"
+  },
+  {
+   "name": "GP de Fourmies",
+   "country": "FRA",
+   "from": "2027-09-12",
+   "to": "2027-09-12",
+   "article": "2027 Grand Prix de Fourmies"
+  },
+  {
+   "name": "GP de Wallonie",
+   "country": "BEL",
+   "from": "2027-09-15",
+   "to": "2027-09-15",
+   "article": "2027 Grand Prix de Wallonie"
+  },
+  {
+   "name": "Tour de Luxembourg",
+   "country": "LUX",
+   "from": "2027-09-15",
+   "to": "2027-09-19",
+   "article": "2027 Tour de Luxembourg"
+  },
+  {
+   "name": "Flandrien 0.0 Classic",
+   "country": "BEL",
+   "from": "2027-09-18",
+   "to": "2027-09-18",
+   "article": "2027 Flandrien 0.0 Classic"
+  },
+  {
+   "name": "CRO Race",
+   "country": "CRO",
+   "from": "2027-09-22",
+   "to": "2027-09-26",
+   "article": "2027 CRO Race"
+  },
+  {
+   "name": "GP Industria & Artigianato",
+   "country": "ITA",
+   "from": "2027-09-26",
+   "to": "2027-09-26",
+   "article": "2027 GP Industria & Artigianato di Larciano"
+  },
+  {
+   "name": "Coppa Sabatini",
+   "country": "ITA",
+   "from": "2027-09-30",
+   "to": "2027-09-30",
+   "article": "2027 Coppa Sabatini"
+  },
+  {
+   "name": "Giro dell'Emilia",
+   "country": "ITA",
+   "from": "2027-10-02",
+   "to": "2027-10-02",
+   "article": "2027 Giro dell'Emilia"
+  },
+  {
+   "name": "Münsterland Giro",
+   "country": "GER",
+   "from": "2027-10-03",
+   "to": "2027-10-03",
+   "article": "2027 Münsterland Giro"
+  },
+  {
+   "name": "Coppa Bernocchi",
+   "country": "ITA",
+   "from": "2027-10-04",
+   "to": "2027-10-04",
+   "article": "2027 Coppa Bernocchi"
+  },
+  {
+   "name": "Tre Valli Varesine",
+   "country": "ITA",
+   "from": "2027-10-05",
+   "to": "2027-10-05",
+   "article": "2027 Tre Valli Varesine"
+  },
+  {
+   "name": "Gran Piemonte",
+   "country": "ITA",
+   "from": "2027-10-07",
+   "to": "2027-10-07",
+   "article": "2027 Gran Piemonte"
+  },
+  {
+   "name": "Paris–Tours",
+   "country": "FRA",
+   "from": "2027-10-10",
+   "to": "2027-10-10",
+   "article": "2027 Paris–Tours"
+  },
+  {
+   "name": "Giro del Veneto",
+   "country": "ITA",
+   "from": "2027-10-13",
+   "to": "2027-10-13",
+   "article": "2027 Giro del Veneto"
+  },
+  {
+   "name": "Veneto Classic",
+   "country": "ITA",
+   "from": "2027-10-17",
+   "to": "2027-10-17",
+   "article": "2027 Veneto Classic"
   }
  ]
 }

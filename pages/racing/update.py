@@ -14,6 +14,8 @@ from pathlib import Path
 FILE = Path(__file__).parent / "races.json"
 MONTHS = "January February March April May June July August September October November December".split()
 AHEAD = 100  # days
+SOON = 21    # days: the second level's routes aren't needed until a race is near
+EUROPE = set("AUT BEL BIH BLR BUL CRO CYP CZE DEN ESP EST FIN FRA GBR GER GRE HUN IRL ISL ITA LAT LTU LUX MKD MLT MNE NED NOR POL POR ROU SRB SUI SVK SLO SWE TUR UKR".split())
 
 
 def fetch(title):
@@ -57,9 +59,13 @@ def day(text, year, month=None):
 
 def calendar(text, year):
     out = []
-    start = text.find("{|", text.find("== Events"))
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)  # editors hide races they aren't sure of
+    events = re.search(r"==\s*Events", text)
+    start = text.find("{|", events.start()) if events else -1
+    if start < 0:
+        return []
     for cells in rows(text[start:text.find("\n|}", start)]):
-        if len(cells) < 2:
+        if len(cells) < 2 or re.search(r"cancell?ed", " ".join(cells[2:4]), re.I):
             continue
         link = re.search(r"\[\[([^\]|]+)\|([^\]]+)\]\]", cells[0])
         when = re.split(r"\s*[–-]\s*", plain(cells[1]))
@@ -100,27 +106,28 @@ def believable(found, race):
     return len(found) >= days - 4 and len(found) <= days + 2 and found[0]["date"] == race["from"] and found[-1]["date"] == race["to"]
 
 
-def main():
-    known = json.loads(FILE.read_text(encoding="utf-8"))
-    today = datetime.now().date()
-    old = {(r["name"], r["from"][:4]): r for r in known["races"]}
+def refresh(kept_all, page, fewest, today, near, only=None):
+    """One level's races for this year, and next year's when it's close. Keeps what we had if anything looks wrong."""
+    old = {(r["name"], r["from"][:4]): r for r in kept_all}
     races = []
     for year in sorted({today.year, (today + timedelta(days=AHEAD)).year}):
-        kept = [r for r in known["races"] if r["from"].startswith(str(year))]
+        kept = [r for r in kept_all if r["from"].startswith(str(year))]
         try:
-            new = calendar(fetch(f"{year} UCI World Tour"), year)
+            new = calendar(fetch(f"{year} {page}"), year)
         except Exception as e:
-            print(f"{year}: {e}")
+            print(f"{page} {year}: {e}")
             new = []
-        if len(new) < 25:
-            print(f"{year}: only {len(new)} races found, so keeping the {len(kept)} we had")
+        if len(new) < fewest:
+            print(f"{page} {year}: only {len(new)} races found, so keeping the {len(kept)} we had")
             new = kept
+        if only:
+            new = [r for r in new if r["country"] in only]
         for r in new:
             before = old.get((r["name"], str(year)), {})
             # Stages we already know are only good if the race hasn't moved.
             if before.get("stages") and (before["from"], before["to"]) == (r["from"], r["to"]):
                 r["stages"] = before["stages"]
-            soon = str(today) <= r["to"] and r["from"] <= str(today + timedelta(days=AHEAD))
+            soon = str(today) <= r["to"] and r["from"] <= str(today + timedelta(days=near))
             if r["from"] != r["to"] and (soon or "Tour de France" in r["name"]):
                 try:
                     found = stages(fetch(r["article"]), r)
@@ -130,16 +137,23 @@ def main():
                 except Exception as e:
                     print(f"{r['name']}: {e}")
         races += new
-    races = [r for r in races if r["to"] >= str(today - timedelta(days=7))]
-    if races:
-        known["races"] = races
-        text = json.dumps(known, ensure_ascii=False, indent=1)
-        # One stage per line keeps the file easy to read and correct by hand.
-        text = re.sub(r'\{\n\s+"date"[^}]*\}', lambda m: re.sub(r"\n\s*", " ", m[0]), text)
-        FILE.write_text(text + "\n", encoding="utf-8")
-    print(f"{len(races)} races")
+    return [r for r in races if r["to"] >= str(today - timedelta(days=7))]
+
+
+def main():
+    known = json.loads(FILE.read_text(encoding="utf-8"))
+    today = datetime.now().date()
+    for key, page, fewest, near, only in (("races", "UCI World Tour", 25, AHEAD, None), ("second", "UCI ProSeries", 30, SOON, EUROPE)):
+        races = refresh(known.get(key, []), page, fewest, today, near, only)
+        if races:
+            known[key] = races
+        print(f"{page}: {len(races)} races")
+    text = json.dumps(known, ensure_ascii=False, indent=1)
+    # One stage per line keeps the file easy to read and correct by hand.
+    text = re.sub(r'\{\n\s+"date"[^}]*\}', lambda m: re.sub(r"\n\s*", " ", m[0]), text)
+    FILE.write_text(text + "\n", encoding="utf-8")
     if "--show" in sys.argv:
-        print(FILE.read_text(encoding="utf-8"))
+        print("===BEGIN\n" + text + "\n===END")
 
 
 if __name__ == "__main__":

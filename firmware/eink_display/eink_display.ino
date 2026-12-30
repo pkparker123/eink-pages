@@ -468,58 +468,61 @@ void lookForPower() {
   static Meter meter;
   static Prices prices, standing;
   static Uses uses;
-  static int64_t meterAt = 0, pricesFor = 0;
+  static int64_t meterAt = 0, pricedDay[2] = {0, 0};
   static int failures = 0;
   PowerState state = POWER_OFFLINE;
-  int64_t now = time(nullptr);
-  bool live = false;
+  int64_t now = time(nullptr), day[2] = {0, 0};
+  bool live = false, priced = false;
   if (WiFi.status() == WL_CONNECTED && now > 1766000000) {
-    int64_t start = midnightOf(now, -1), middle = midnightOf(now, 0), end = midnightOf(now, 1);
+    int64_t today_ = midnightOf(now, 0);
     String text;
     int code = 200;
-    if (!meterAt || now - meterAt > 12 * 3600 || pricesFor != middle) {              // which meter, and which tariff?
+    if (!meterAt || now - meterAt > 12 * 3600 || meterAt < today_) {                 // which meter, and which tariff?
       code = askOctopus(String("accounts/") + OCTOPUS_ACCOUNT + "/", true, text);
-      if (code == 200 && readAccount(text.c_str(), now, meter)) { meterAt = now; pricesFor = 0; }
+      if (code == 200 && readAccount(text.c_str(), now, meter)) { meterAt = now; pricedDay[0] = pricedDay[1] = 0; }
       else if (code == 200) code = -1;
     }
     if (code == 401 || code == 403 || code == 404) { state = POWER_KEY; meterAt = 0; }
     else if (meterAt && !meter.mpan[0]) { state = POWER_NO_METER; meterAt = 0; }
     else if (meterAt) {
-      const char* codes[2] = {tariffOn(meter, start + 43200), tariffOn(meter, middle + 43200)};
-      if (pricesFor != middle) {
-        prices.n = standing.n = 0;
-        bool all = true, same = !strcmp(codes[0], codes[1]);
-        for (int i = same ? 1 : 0; i < 2; i++) {
-          char product[40];
-          int64_t from = same || !i ? start : middle, to = i ? end : middle;
-          if (!productOf(codes[i], product, sizeof product)) continue;                // two-rate meters aren't covered
-          String base = String("products/") + product + "/electricity-tariffs/" + codes[i] + "/", when = String("/?page_size=200&period_from=") + utc(from) + "&period_to=" + utc(to);
-          all = askOctopus(base + "standard-unit-rates" + when, false, text) == 200 && readPrices(text.c_str(), from, to, prices) && all;
-          all = askOctopus(base + "standing-charges" + when, false, text) == 200 && readPrices(text.c_str(), from, to, standing) && all;
-        }
-        if (all) pricesFor = middle;
-      }
       uses.n = 0;
       bool heard = false;
       for (int i = meter.serials - 1; i >= 0 && !uses.n; i--) {                      // an old meter may still be listed
-        code = askOctopus(String("electricity-meter-points/") + meter.mpan + "/meters/" + meter.serial[i] + "/consumption/?page_size=100&order_by=period&period_from=" + utc(start) + "&period_to=" + utc(end), true, text);
+        code = askOctopus(String("electricity-meter-points/") + meter.mpan + "/meters/" + meter.serial[i] + "/consumption/?page_size=500&order_by=period&period_from=" +
+                          utc(midnightOf(now, -LOOK_BACK)) + "&period_to=" + utc(midnightOf(now, 1)), true, text);
         if (code == 200 && readUse(text.c_str(), uses)) heard = true;
       }
-      live = addLive(start, now, uses);
+      live = addLive(midnightOf(now, -1), now, uses);
       if (heard || live) {
+        pickDays(uses, now, live, day);
+        const char* codes[2];
+        int64_t end[2];
+        for (int i = 0; i < 2; i++) { codes[i] = tariffOn(meter, day[i] + 43200); end[i] = midnightOf(day[i] + 43200, 1); }
+        if (pricedDay[0] != day[0] || pricedDay[1] != day[1]) {                      // the prices for those two days
+          prices.n = standing.n = 0;
+          bool all = true;
+          for (int i = 0; i < 2; i++) {
+            char product[40];
+            if (!productOf(codes[i], product, sizeof product)) continue;              // two-rate meters aren't covered
+            String base = String("products/") + product + "/electricity-tariffs/" + codes[i] + "/", when = String("/?page_size=200&period_from=") + utc(day[i]) + "&period_to=" + utc(end[i]);
+            all = askOctopus(base + "standard-unit-rates" + when, false, text) == 200 && readPrices(text.c_str(), day[i], end[i], prices) && all;
+            all = askOctopus(base + "standing-charges" + when, false, text) == 200 && readPrices(text.c_str(), day[i], end[i], standing) && all;
+          }
+          for (int i = 0; i < 2; i++) pricedDay[i] = all ? day[i] : 0;
+        }
+        priced = pricedDay[0] != 0;
         state = POWER_OK;
         memset(&fresh, 0, sizeof fresh);
-        buildDay(fresh.day[0], start, middle, prices, standing, uses);
-        buildDay(fresh.day[1], middle, end, prices, standing, uses);
+        for (int i = 0; i < 2; i++) buildDay(fresh.day[i], day[i], end[i], prices, standing, uses);
         copyText(fresh.tariff, sizeof fresh.tariff, tariffName(codes[1]));
         fresh.live = live;
-        powerFor = middle;
+        powerFor = today_;
       }
     }
   }
-  if (state == POWER_OK) { failures = 0; powerWait = (live ? 10 : fresh.day[0].whole ? 120 : 30) * MINUTE; }
+  if (state == POWER_OK) { failures = 0; powerWait = (live ? 10 : day[1] == midnightOf(now, -1) ? 120 : 30) * MINUTE; }
   else { if (failures < 6) failures++; powerWait = state == POWER_OFFLINE ? MINUTE << (failures - 1) : 60 * MINUTE; }
-  if (state == POWER_OK && pricesFor != midnightOf(now, 0)) powerWait = 5 * MINUTE;
+  if (state == POWER_OK && !priced) powerWait = 5 * MINUTE;
   powerAt = millis();
   Serial.printf("Electricity: %s\n", state == POWER_OK ? "new figures" : state == POWER_KEY ? "key or account number not accepted" : state == POWER_NO_METER ? "no meter found" : "no answer");
   xSemaphoreTake(powerLock, portMAX_DELAY);
@@ -642,7 +645,6 @@ void draw(bool clean) {
     static Power copy;
     xSemaphoreTake(powerLock, portMAX_DELAY);
     powerChanged = false;
-    rollOver(power, time(nullptr));
     copy = power;
     PowerState state = powerState;
     xSemaphoreGive(powerLock);
