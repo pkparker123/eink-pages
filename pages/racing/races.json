@@ -1,5 +1,15 @@
 {
  "credit": "Dates and stages from Wikipedia (CC BY-SA 4.0). Tour Down Under 2027 stages from tourdownunder.com.au.",
+ "extra_note": "Second-level races added by hand. Used only while Wikipedia doesn't list them.",
+ "extra": [
+  {
+   "name": "Volta Comunitat Valenciana",
+   "country": "ESP",
+   "from": "2027-02-03",
+   "to": "2027-02-07",
+   "article": "2027 Volta a la Comunitat Valenciana"
+  }
+ ],
  "races": [
   {
    "name": "Tour Down Under",

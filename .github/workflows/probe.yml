@@ -1,0 +1,10 @@
+name: probe
+on: { push: { branches: [sky-probe] } }
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 pages/racing/update.py --show
