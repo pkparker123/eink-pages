@@ -60,7 +60,10 @@ def day(text, year, month=None):
 def calendar(text, year):
     out = []
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)  # editors hide races they aren't sure of
-    start = text.find("{|", text.find("== Events"))
+    events = re.search(r"==\s*Events", text)
+    start = text.find("{|", events.start()) if events else -1
+    if start < 0:
+        return []
     for cells in rows(text[start:text.find("\n|}", start)]):
         if len(cells) < 2 or re.search(r"cancell?ed", " ".join(cells[2:4]), re.I):
             continue
