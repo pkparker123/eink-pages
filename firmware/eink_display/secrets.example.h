@@ -5,6 +5,10 @@
 #define WIFI_NAME      "your wifi name"        // must be 2.4 GHz
 #define WIFI_PASSWORD  "your wifi password"
 
+// Leave these two empty unless you want to use a phone's hotspot away from home. The display tries home first.
+#define AWAY_WIFI_NAME      ""
+#define AWAY_WIFI_PASSWORD  ""
+
 // Your GitHub Pages address, ending in a slash.
 #define PAGES_URL      "https://yourname.github.io/eink-pages/"
 

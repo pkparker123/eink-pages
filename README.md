@@ -66,6 +66,14 @@ The screens are the clock, the weather (once it has `home_map.h`), the tides (on
 The display asks for the tides each time it shows them and doesn't save them.
 They are a guide only: check official times before going in or near the water.
 
+## Using a phone's hotspot away from home
+
+1. On an iPhone 12 or later, open **Settings**, then **Personal Hotspot**, and turn on **Maximise Compatibility**. On Android, set the hotspot's band to 2.4 GHz.
+2. Put the hotspot's name and password in the two `AWAY_WIFI` lines in `secrets.h`, then upload `eink_display.ino` again.
+3. Away from home, open the Personal Hotspot screen on the phone, then plug the display in.
+
+The display joins home Wi-Fi whenever it can see it, and goes back to it within about half an hour. It leaves out the guest Wi-Fi code while it's on the phone. It uses mobile data all the time it's connected.
+
 ## Turning on the guest Wi-Fi code
 
 Visitors scan this screen to join your guest Wi-Fi. The display makes the code itself, so the password stays in `secrets.h` and never goes on GitHub.

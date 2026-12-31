@@ -24,9 +24,14 @@
 #include "weather.h"
 #include "guest.h"
 #include "octopus.h"
+#include "networks.h"
 #ifndef OCTOPUS_API_KEY       // an older secrets.h, from before the electricity page
 #define OCTOPUS_API_KEY ""
 #define OCTOPUS_ACCOUNT ""
+#endif
+#ifndef AWAY_WIFI_NAME        // an older secrets.h, from before the phone hotspot
+#define AWAY_WIFI_NAME ""
+#define AWAY_WIFI_PASSWORD ""
 #endif
 #ifndef GUEST_WIFI_NAME       // an older secrets.h, from before the guest page
 #define GUEST_WIFI_NAME ""
@@ -708,13 +713,10 @@ bool downloadList() {
   return true;
 }
 
-bool online() {
-  if (WiFi.status() == WL_CONNECTED) return true;
-  WiFi.disconnect();
-  WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
-  for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) delay(250);
-  return WiFi.status() == WL_CONNECTED;
-}
+// Stop trying to connect if someone turns the dial or presses Exit, once there are pages to show them.
+bool someoneWaiting() { return everDrawn && (turns || exitHit); }
+Networks networks = {WIFI_NAME, WIFI_PASSWORD, AWAY_WIFI_NAME, AWAY_WIFI_PASSWORD, someoneWaiting};
+bool online() { return networks.online(); }
 
 bool timeKnown() { return time(nullptr) > 1766000000; }
 
@@ -724,7 +726,7 @@ bool wanted(const Entry& e) {
   if (!strcmp(e.live, "sky") || isWeather(e.live)) return false;     // these need the private home_map.h
 #endif
   if (!strcmp(e.live, "power")) return strlen(OCTOPUS_API_KEY) && strlen(OCTOPUS_ACCOUNT);
-  if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME);
+  if (!strcmp(e.live, "guest")) return strlen(GUEST_WIFI_NAME) && !networks.onPhone;   // home's guest code stays at home
   if (!strcmp(e.live, "music")) return false;                        // the older half page, now replaced by "songs"
   if (!strcmp(e.live, "songs")) return strlen(SPOTIFY_CLIENT_ID) && strlen(SPOTIFY_REFRESH_TOKEN);
   return strcmp(e.live, "tides") || (strlen(ADMIRALTY_KEY) && strlen(EXMOUTH_STATION_ID));
@@ -798,7 +800,8 @@ bool check() {
 
 void explain() {
   char detail[80];
-  if (WiFi.status() != WL_CONNECTED) message("Can't join the Wi-Fi", "Check the name and password. It must be 2.4 GHz.");
+  if (WiFi.status() != WL_CONNECTED) message("Can't join the Wi-Fi", strlen(AWAY_WIFI_NAME) ? "Tried home and your phone. Is the hotspot on, and 2.4 GHz?" :
+                                                    "Check the name and password. It must be 2.4 GHz.");
   else if (!timeKnown()) message("Can't get the time", "Wi-Fi is on, but the internet isn't answering.");
   else if (!list.length()) {
     snprintf(detail, sizeof detail, "Check PAGES_URL and that GitHub has published. Code %d.", lastCode);
@@ -884,6 +887,11 @@ void loop() {
       if (screenCount) draw(true);
     }
   }
+
+  // If the Wi-Fi has been gone for two minutes, don't wait for the next half-hourly check.
+  static uint32_t lastJoined = 0;
+  if (WiFi.status() == WL_CONNECTED) lastJoined = ms;
+  else if (ms - lastJoined > 2 * MINUTE && checkAfter > 2 * MINUTE) checkAfter = 2 * MINUTE;
 
   if (menu || newDay || ms - lastCheck >= checkAfter) {
     bool had = everDrawn;
