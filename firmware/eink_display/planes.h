@@ -23,14 +23,16 @@ struct Pass {
   char who[24], from[20], to[20];       // airline or service; for an emergency aircraft, "from" is its home
   float x, y, km;                       // closest point: km east and north of home
   int16_t heading, passes;              // heading is -1 if unknown
+  int32_t feet;                         // height at that closest point; -1 if unknown
+  bool copter;
   int16_t came;                         // the direction we first saw it in; -1 unknown, -2 from the airport
   Kind kind;
   int8_t asked;                         // have we looked it up? 0 no, 1 to 3 tries, 9 done
   int64_t when;
 };
 struct Log { char day[12]; int32_t count; int64_t since; int16_t total[KINDS]; Pass pass[MAX_PASSES]; };
-struct Track { char hex[8], flight[10]; float x, y, drawn; long seen, inside; int16_t came; };
-struct Plane { char hex[8], tail[12], flight[10], type[20], who[24], from[20]; Kind kind; bool scheduled; double lat, lon; int heading, feet; float age; };
+struct Track { char hex[8], flight[10]; float x, y, drawn; int feet; long seen, inside; int16_t came; };
+struct Plane { char hex[8], tail[12], flight[10], type[20], who[24], from[20]; Kind kind; bool scheduled, copter; double lat, lon; int heading, feet; float age; };
 
 // ---- what is it? -------------------------------------------------------------
 static bool word(const char* p, char* out, int size) {
@@ -50,7 +52,7 @@ static bool number(const char* p, double& out) {
 static bool starts(const char* s, const char* with) { return !strncmp(s, with, strlen(with)); }
 static const char* niceType(const char* desc, const char* code, bool military) {
   static const char* const byName[][2] = {
-    {"ATLAS", "ATLAS"}, {"GLOBEMASTER", "GLOBEMASTER"}, {"HERCULES", "HERCULES"}, {"VOYAGER", "VOYAGER"},
+    {"ATLAS", "ATLAS"}, {"GLOBEMASTER", "C-17"}, {"HERCULES", "HERCULES"}, {"VOYAGER", "VOYAGER"},
     {"MERLIN", "MERLIN"}, {"WILDCAT", "WILDCAT"}, {"APACHE", "APACHE"}, {"CHINOOK", "CHINOOK"}, {"PUMA", "PUMA"},
     {"TYPHOON", "TYPHOON"}, {"LIGHTNING", "F-35"}, {"HAWK T", "HAWK"}, {"POSEIDON", "POSEIDON"},
     {"OSPREY", "OSPREY"}, {"BLACK HAWK", "BLACK HAWK"}, {"RIVET", "RIVET JOINT"}, {"SHADOW", "SHADOW"},
@@ -58,7 +60,7 @@ static const char* niceType(const char* desc, const char* code, bool military) {
     {"SPITFIRE", "SPITFIRE"}, {"HURRICANE", "HURRICANE"}, {"LANCASTER", "LANCASTER"}, {"DAKOTA", "DAKOTA"},
     {"STRATOTANKER", "KC-135"}, {"WEDGETAIL", "WEDGETAIL"}, {"FALCON 20", "FALCON 20"}, {"TUTOR", "TUTOR"}};
   static const char* const byCode[][2] = {
-    {"A400", "ATLAS"}, {"C17", "GLOBEMASTER"}, {"C30J", "HERCULES"}, {"C130", "HERCULES"}, {"EH10", "MERLIN"},
+    {"A400", "ATLAS"}, {"C17", "C-17"}, {"C30J", "HERCULES"}, {"C130", "HERCULES"}, {"EH10", "MERLIN"},
     {"LYNX", "WILDCAT"}, {"A159", "WILDCAT"}, {"H64", "APACHE"}, {"H47", "CHINOOK"}, {"PUMA", "PUMA"},
     {"AS32", "PUMA"}, {"EUFI", "TYPHOON"}, {"F35", "F-35"}, {"HAWK", "HAWK"}, {"P8", "POSEIDON"},
     {"V22", "OSPREY"}, {"H60", "BLACK HAWK"}, {"R135", "RIVET JOINT"}, {"F15", "F-15 EAGLE"}, {"F16", "F-16"},
@@ -85,6 +87,15 @@ static const char* niceType(const char* desc, const char* code, bool military) {
   }
   for (auto& t : civil) if (!strcmp(code, t[0])) return t[1];
   return *desc ? desc : *code ? code : "AIRCRAFT";
+}
+// Its type settles it. Failing that, the size class it sends (A7 is a helicopter), or being an emergency aircraft we know nothing about.
+static bool isCopter(const char* code, const char* size, bool emergency) {
+  static const char* const CODES[] = {"A109", "A119", "A139", "A149", "A159", "A169", "A189", "ALO2", "ALO3", "AS32", "AS50", "AS55", "AS65", "B06", "B06T", "B105", "B212", "B222",
+    "B230", "B407", "B412", "B427", "B429", "B430", "B47G", "B505", "CDUS", "EC20", "EC25", "EC30", "EC35", "EC45", "EC55", "EC75", "EH10", "EN28", "EN48", "EXPL", "G2CA", "GAZL",
+    "H269", "H47", "H500", "H53", "H53S", "H60", "H64", "LYNX", "MI8", "NH90", "PUMA", "R22", "R44", "R66", "S61", "S76", "S92", "TIGR", "UH1"};
+  for (auto c : CODES) if (!strcmp(code, c)) return true;
+  if (*size) return !strcmp(size, "A7");
+  return emergency && !*code;
 }
 // The first three letters of a flight's radio name say whose it is.
 static const char* airlineOf(const char* flight) {
@@ -150,6 +161,7 @@ template <class F> int readPlanes(const char* json, F found) {
         else if (number_ && (*airlineOf(f) || (size[0] == 'A' && size[1] >= '3' && size[1] <= '5'))) { p.kind = AIRLINER; copyText(p.who, sizeof p.who, airlineOf(f)); }
         else p.kind = PRIVATE;
         p.scheduled = number_;
+        p.copter = isCopter(code, size, p.kind == EMERGENCY);
         copyText(p.type, sizeof p.type, niceType(desc, code, military));
         p.lat = lat; p.lon = lon;
         p.feet = number(field(a, end, "alt_baro"), v) || number(field(a, end, "alt_geom"), v) ? (int)v : -1;
@@ -261,12 +273,13 @@ class Watcher {
     }
     // A fast jet can cross between two looks, so check the line between them, not just the ends.
     float cx = x, cy = y, part = 1;
-    int heading = p.heading;
+    int heading = p.heading, feet = p.feet;
     if (t->seen && now > t->seen && now - t->seen <= 90) {
       float dx = x - t->x, dy = y - t->y, len = dx * dx + dy * dy;
       if (len > .0001f) {
         part = fminf(1, fmaxf(0, -(t->x * dx + t->y * dy) / len));
         cx = t->x + part * dx; cy = t->y + part * dy;
+        if (feet >= 0 && t->feet >= 0) feet = lroundf(t->feet + part * (feet - t->feet));
         if (heading < 0) heading = ((int)lroundf(atan2f(dx, dy) * 180 / M_PI) + 360) % 360;
       }
     }
@@ -283,13 +296,13 @@ class Watcher {
         strcpy(r.tail, p.tail);
         if (*p.flight) strcpy(r.flight, p.flight);
         if (*p.type) strcpy(r.type, p.type);
-        r.x = cx; r.y = cy; r.km = km; r.when = at; r.heading = heading; r.came = t->came;
+        r.x = cx; r.y = cy; r.km = km; r.when = at; r.heading = heading; r.came = t->came; r.feet = feet; r.copter = p.copter;
         if (fresh || km < t->drawn - 1) { t->drawn = km; redraw = true; }   // much closer than last shown
       }
       if (!fresh && !here) redraw = true;  // it has just left, so show where it came closest
       t->inside = at;
     }
-    t->x = x; t->y = y; t->seen = now;
+    t->x = x; t->y = y; t->feet = p.feet; t->seen = now;
     return redraw;
   }
   // The next pass to look up, or null. Airliners need a route; anything unexplained might be an air ambulance.
@@ -342,7 +355,7 @@ static void shape(uint8_t* b, const float (*pt)[2], int n, float cx, float cy, f
     px_[i] = cx + (pt[i][0] * c + pt[i][1] * s) * scale;
     py_[i] = cy - (pt[i][1] * c - pt[i][0] * s) * scale;
   }
-  for (int y = (int)cy - 16; y <= (int)cy + 16; y++) for (int x = (int)cx - 16; x <= (int)cx + 16; x++) {
+  for (int y = (int)cy - 18; y <= (int)cy + 18; y++) for (int x = (int)cx - 18; x <= (int)cx + 18; x++) {
     bool in = false;
     for (int i = 0, j = n - 1; i < n; j = i++)
       if ((py_[i] > y + .5f) != (py_[j] > y + .5f) &&
@@ -355,7 +368,8 @@ static const float PLANE[][2] = {{0, 11}, {1.6f, 8}, {1.9f, 3}, {11, -2}, {11, -
   {-11, -2}, {-1.9f, 3}, {-1.6f, 8}};
 static const float ARROW[][2] = {{0, 9}, {6.5f, 1}, {2.2f, 1}, {2.2f, -8}, {-2.2f, -8}, {-2.2f, 1}, {-6.5f, 1}};
 
-static const float COPTER[][2] = {{0, 7}, {2.6f, 5}, {3.2f, 1}, {1.6f, -3}, {1, -9}, {3, -9}, {3, -11}, {-3, -11}, {-3, -9}, {-1, -9}, {-1.6f, -3}, {-3.2f, 1}, {-2.6f, 5}};
+// A helicopter from above: a cabin and a long tail, under a ring where the blades turn.
+static const float COPTER[][2] = {{0, 7}, {2.6f, 5}, {3.2f, 0}, {1.3f, -4}, {1, -14}, {4, -14}, {4, -16.5f}, {-4, -16.5f}, {-4, -14}, {-1, -14}, {-1.3f, -4}, {-3.2f, 0}, {-2.6f, 5}};
 
 static void disc(uint8_t* b, int cx, int cy, float r, bool white) {
   for (int y = -(int)r - 1; y <= r + 1; y++) for (int x = -(int)r - 1; x <= r + 1; x++)
@@ -377,13 +391,16 @@ static void cameFrom(const Pass& p, char* s, size_t size) {
   else *s = 0;
 }
 static void drawCraft(uint8_t* b, const Pass& p, float cx, float cy) {
-  bool copter = p.kind == EMERGENCY;
+  bool copter = p.copter;
   float size = p.kind == PRIVATE ? .62f : 1;
   auto one = [&](float ox, float oy, bool white) {
     if (!copter) { shape(b, PLANE, 18, cx + ox, cy + oy, p.heading < 0 ? 0 : p.heading, size, white); return; }
-    shape(b, COPTER, 13, cx + ox, cy + oy, p.heading < 0 ? 0 : p.heading, 1, white);
-    for (int d = -10; d <= 10; d++) { px(b, lroundf(cx + ox + d * .71f), lroundf(cy + oy + d * .71f), white); px(b, lroundf(cx + ox + d * .71f) + 1, lroundf(cy + oy + d * .71f), white);
-      px(b, lroundf(cx + ox + d * .71f), lroundf(cy + oy - d * .71f), white); px(b, lroundf(cx + ox + d * .71f) + 1, lroundf(cy + oy - d * .71f), white); }
+    shape(b, COPTER, 13, cx + ox, cy + oy, p.heading < 0 ? 0 : p.heading, p.kind == PRIVATE ? .7f : 1, white);
+    float r = p.kind == PRIVATE ? 6.5f : 10;
+    for (int y = -12; y <= 12; y++) for (int x = -12; x <= 12; x++) {
+      float d = hypotf(x, y);
+      if (d <= r + .7f && (d >= r - .8f || abs(abs(x) - abs(y)) < 1)) px(b, lroundf(cx + ox) + x, lroundf(cy + oy) + y, white);
+    }
   };
   for (int ox = -2; ox <= 2; ox++) for (int oy = -2; oy <= 2; oy++) if (ox * ox + oy * oy <= 5) one(ox, oy, true);
   one(0, 0, false);
@@ -427,11 +444,29 @@ static void drawPass(uint8_t* b, const Pass& p, int number, int x, int y, int w)
   time_t when = (time_t)p.when;
   struct tm d = *localtime(&when);
   snprintf(s, sizeof s, "%02d:%02d", d.tm_hour % 24, d.tm_min % 60);
-  int after = text(b, NOTE, NOTE_N, s, left, y + 33, false) + 8;
+  int after = text(b, NOTE, NOTE_N, s, left, y + 33, false) + 5;
+  if (p.feet >= 0) {                                             // how high it was, white on black
+    int high = (p.feet + 50) / 100 * 100;
+    if (high >= 1000) snprintf(s, sizeof s, "%d,%03d FT", high / 1000, high % 1000);
+    else snprintf(s, sizeof s, "%d FT", high);
+    int wide = textWidth(NOTE, NOTE_N, s) + 6;
+    box(b, after, y + 32, wide, 15, false);
+    after = text(b, NOTE, NOTE_N, s, after + 3, y + 33, true) + 7;
+  }
   snprintf(s, sizeof s, "%s", p.type);
   if (p.kind == EMERGENCY && !strstr(p.tail, p.hex)) snprintf(s, sizeof s, "%s %s", p.tail, p.type);
-  if (p.passes > 1) { size_t n = strlen(s); snprintf(s + n, sizeof s - n, " X%d", p.passes % 100); }
-  while (*s && textWidth(NOTE, NOTE_N, s) > x + w - 2 - after) s[strlen(s) - 1] = 0;
+  char again[8] = "";
+  if (p.passes > 1) snprintf(again, sizeof again, " X%d", p.passes % 100);
+  // Too long? Lose a whole word, not half a number: an airliner's maker, or the end of anything else.
+  int space = x + w - 1 - after - textWidth(NOTE, NOTE_N, again);
+  if (textWidth(NOTE, NOTE_N, s) > space && starts(s, "EMBRAER ")) { memmove(s + 1, s + 8, strlen(s + 8) + 1); }
+  while (*s && textWidth(NOTE, NOTE_N, s) > space) {
+    char* gap = p.kind == AIRLINER ? strchr(s, ' ') : strrchr(s, ' ');
+    if (!gap) { s[strlen(s) - 1] = 0; continue; }
+    if (p.kind == AIRLINER) memmove(s, gap + 1, strlen(gap + 1) + 1);
+    else *gap = 0;
+  }
+  strcat(s, again);
   text(b, NOTE, NOTE_N, s, after, y + 33, false);
   box(b, x + 4, y + ROW_H - 1, w - 8, 1, false);
 }

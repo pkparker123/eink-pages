@@ -143,7 +143,7 @@ Dates were checked against a 2021 copy of [Wikidata](https://www.wikidata.org), 
 
 ## Aircraft over the house
 
-The display looks for aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. The map shows where each one came closest, with three numbered lists: airliners, military and emergency services. Private aircraft get a small symbol and no number. "X3" means it has been over three times today.
+The display looks for aircraft within 5 km of home every 20 seconds, using [adsb.fi](https://adsb.fi), a free service run by volunteers. It is for personal, non-commercial use only. The map shows where each one came closest, with different symbols for planes and helicopters. The time and height beside it are for that same moment. Heights are to the nearest 100 feet, as the aircraft reports them, so they can be a few hundred feet out. There are three numbered lists: airliners, military and emergency services. Private aircraft get a small symbol and no number. "X3" means it has been over three times today.
 
 - Airline routes and helicopter owners come from [hexdb.io](https://hexdb.io), which is free for personal use. It is only told the flight's name or the aircraft's number. Routes are looked up by flight name, so a few will be wrong or missing. Any that wouldn't pass near here are ignored.
 - Aircraft don't say where they came from, so for military and emergency aircraft the page gives the direction they first appeared from, or "Exeter Airport". Air ambulances also show their area when it's known.

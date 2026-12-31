@@ -29,7 +29,7 @@ bitmaps([("BIG", BANGERS, 31, "0123456789:", 1), ("SMALL", BANGERS, 20, "0123456
         "firmware/eink_display/glyphs.h",
         ["// Made by make_glyphs.py from Bangers (SIL Open Font License).", "#pragma once", "#include <stdint.h>",
        "struct Glyph { char c; uint8_t w, h; int8_t top; uint8_t adv; const uint8_t* bits; };"])
-bitmaps([("TAIL", BANGERS, 25, LETTERS + "0123456789-+./ ", 1), ("NOTE", PLAIN, 13, LETTERS + "0123456789:.-+/* ", 0)],
+bitmaps([("TAIL", BANGERS, 25, LETTERS + "0123456789-+./ ", 1), ("NOTE", PLAIN, 13, LETTERS + "0123456789:.,-+/* ", 0)],
         "firmware/eink_display/plane_glyphs.h",
         ["// Made by make_glyphs.py from Bangers (SIL Open Font License) and DejaVu Sans (free licence).", "#pragma once", '#include "glyphs.h"'])
 
