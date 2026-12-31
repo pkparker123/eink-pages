@@ -86,6 +86,9 @@ document.fonts.load("40px Bangers").then(() => {
   for (let i = 9; i > 0; i--)
     add($("numShadow"), "text", { x: CX + i, y: CY + 58 + i, "font-size": 164, "text-anchor": "middle", "letter-spacing": 9, stroke: "#000", "stroke-width": 9, "stroke-linejoin": "round" }, "{{DAY}}");
   halftone($("numDots"), 6, (x, y) => Math.min(.56, (y - 112) / 150));
+  // ST, ND, RD or TH: tiny, tucked against the top right of the number. Square-topped digits need a little more room.
+  const num = document.querySelector("#art > .num"), wide = num.getComputedTextLength() - 9;
+  add($("art"), "text", { x: CX - 4.5 + wide / 2 + (/[17]$/.test("{{DAY}}") ? 20 : /[35]$/.test("{{DAY}}") ? 16 : 12), y: CY - 50, "font-size": 20, "letter-spacing": 1, stroke: "#fff", "stroke-width": 5, "stroke-linejoin": "round", "paint-order": "stroke" }, "{{ENDING}}");
   label($("weekday"), "{{WEEKDAY}}", 46, 220, false, true);
   label($("month"), "{{MONTH}} {{YEAR}}", 38, 225, true, false);
   document.body.dataset.ready = "1";
